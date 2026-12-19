@@ -18,7 +18,11 @@ or a fish with a body and a tail. Use 2 to 8 shapes per object.
 Shapes use object coordinates: the object is centred on (0, 0), about -0.5 to 0.5 wide.
 An ellipse uses one point as its centre with rx and ry radii. A polygon has 3 or more points.
 A line has 2 or more points. Polygons and lines use rx = 0 and ry = 0. Colours are palette names only.
-Put a new object near the child's latest strokes when it fits the story, and keep it away from the
+Shape coordinates: y grows DOWNWARD. Points above the centre have negative y, points below have positive y.
+Example, a boat: a hull polygon below the centre with points (-0.3, 0.05), (0.3, 0.05), (0.2, 0.2), (-0.2, 0.2)
+in "bark" or "sea", a mast line from (0, 0.05) up to (0, -0.3) in "ink", and a sail polygon with points
+(0.02, -0.28), (0.02, 0.0), (0.22, 0.0) in "snow". The sail sits above the hull, never below it.
+Keep every part of an object in the object box. Put a new object near the child's latest strokes when it fits the story, and keep it away from the
 objects already on the canvas. Give each object a short name. Use stroke_id to attach an object to one
 of the child's strokes, or null. Choose a motion from the allowed list.
 
