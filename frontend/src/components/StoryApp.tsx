@@ -118,6 +118,6 @@ function turnRequest(state: StoryState, round: number): TurnRequest {
     round,
     strokes: roundStrokes(state).map((stroke, index) => ({ id: `s${index}`, ...stroke.descriptor })),
     story_so_far: state.storyLines,
-    elements_so_far: state.elements.map((element) => ({ sprite: element.sprite, motion: element.motion })),
+    objects_on_canvas: state.elements.map((element) => ({ name: element.name, x: element.x, y: element.y })),
   };
 }

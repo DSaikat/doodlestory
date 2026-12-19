@@ -72,6 +72,8 @@ describe("easing", () => {
 describe("timeline", () => {
   const sprite: Placed = {
     id: "p",
+    name: "bird",
+    shapes: null,
     sprite: "bird",
     motion: "bounce",
     x: 0.5,

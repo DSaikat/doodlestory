@@ -1,19 +1,31 @@
 /** Client for one story turn. Any failure gives the stock story, so the child is never stranded. */
 import fallbackJson from "../../../catalog/fallback-stories.json";
 
-export type StoryElement = {
-  stroke_id: string | null;
-  stroke_role: string;
-  sprite: string;
+export type StoryShape = {
+  kind: "ellipse" | "polygon" | "line";
+  points: { x: number; y: number }[];
+  rx: number;
+  ry: number;
+  colour: string;
+  filled: boolean;
+};
+
+/** A catalog sprite (`sprite`) or a drawing made of `shapes`. */
+export type StoryDrawing = {
+  name: string;
+  sprite: string | null;
+  shapes: StoryShape[];
   motion: string;
-  count: number;
-  anchor: string;
+  stroke_id: string | null;
+  anchor_x: number;
+  anchor_y: number;
+  size: number;
 };
 
 /** `elements: null` means the browser should plan the scene locally. */
 export type StoryResult = {
   title: string | null;
-  elements: StoryElement[] | null;
+  objects: StoryDrawing[] | null;
   story_lines: string[];
   fallback: boolean;
 };
@@ -30,13 +42,13 @@ export type TurnRequest = {
     region: string;
   }[];
   story_so_far: string[];
-  elements_so_far: { sprite: string; motion: string }[];
+  objects_on_canvas: { name: string; x: number; y: number }[];
 };
 
 export function stockStory(round: number): StoryResult {
   return {
     title: round === 1 ? fallbackJson.title : null,
-    elements: null,
+    objects: null,
     story_lines: fallbackJson.lines[round - 1],
     fallback: true,
   };

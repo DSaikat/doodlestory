@@ -10,7 +10,7 @@ import {
 } from "./storyMachine";
 
 /** A stock story (no sprites), so the local planner places this round's sprites. */
-const story = (lines: string[]) => ({ title: null, elements: null, story_lines: lines, fallback: true });
+const story = (lines: string[]) => ({ title: null, objects: null, story_lines: lines, fallback: true });
 
 const tap: Point[] = [{ x: 0.5, y: 0.5 }];
 const line: Point[] = [

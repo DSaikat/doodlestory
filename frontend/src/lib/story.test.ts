@@ -6,14 +6,14 @@ const body: TurnRequest = {
   round: 2,
   strokes: [],
   story_so_far: [],
-  elements_so_far: [],
+  objects_on_canvas: [],
 };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("requestStory", () => {
   it("returns the server's story when it is good", async () => {
-    const story = { title: null, elements: [], story_lines: ["A turtle naps."], fallback: false };
+    const story = { title: null, objects: [], story_lines: ["A turtle naps."], fallback: false };
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(story), { status: 200 }));
     expect((await requestStory(body)).story_lines).toEqual(["A turtle naps."]);
   });
@@ -24,13 +24,13 @@ describe("requestStory", () => {
     });
     const story = await requestStory(body);
     expect(story).toEqual(stockStory(2));
-    expect(story.elements).toBeNull();
+    expect(story.objects).toBeNull();
   });
 
   it("falls back when the server says it used the stock story", async () => {
-    const stock = { title: null, elements: [], story_lines: ["x"], fallback: true };
+    const stock = { title: null, objects: [], story_lines: ["x"], fallback: true };
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(stock), { status: 200 }));
-    expect((await requestStory(body)).elements).toBeNull();
+    expect((await requestStory(body)).objects).toBeNull();
   });
 });
 

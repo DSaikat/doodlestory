@@ -140,8 +140,8 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
       const round = roundOf(state.step);
       const strokes = roundStrokes(state);
       const { story } = event;
-      const plan = story.elements
-        ? placedFromStory(story.elements, strokes, round, state.seed)
+      const plan = story.objects
+        ? placedFromStory(story.objects, strokes, round, state.seed)
         : planRound({ topic: state.topic, round, strokes, seed: state.seed });
       return {
         ...state,

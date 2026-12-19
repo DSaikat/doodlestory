@@ -150,10 +150,47 @@ function withPose(ctx: CanvasRenderingContext2D, el: Placed, pose: Pose, draw: (
   ctx.restore();
 }
 
+/** Drawn objects: their own colours from the start. Cached per shapes, seed and size. */
+function customLayersFor(el: Placed, size: number): Layers {
+  const key = `custom|${el.seed}|${size}|${JSON.stringify(el.shapes)}`;
+  const cached = layerCache.get(key);
+  if (cached) return cached;
+  const outline: Drawable[] = (el.shapes ?? []).map((shape, index) => {
+    const options = {
+      seed: el.seed + index,
+      stroke: INK,
+      strokeWidth: 2,
+      roughness: 1,
+      ...(shape.filled ? { fill: shape.colour, fillStyle: "solid" } : {}),
+    };
+    if (shape.kind === "ellipse") {
+      const [centre] = shape.points;
+      return generator.ellipse(centre.x * size, centre.y * size, 2 * shape.rx * size, 2 * shape.ry * size, options);
+    }
+    const points = scaled(
+      shape.points.map((p) => [p.x, p.y] as [number, number]),
+      size,
+    );
+    return shape.kind === "polygon"
+      ? generator.polygon(points, options)
+      : generator.linearPath(points, options);
+  });
+  const layers = { outline, fills: [] };
+  layerCache.set(key, layers);
+  return layers;
+}
+
 /** Colour fill for a sprite: the colour sweeps left to right, `amount` of the way across. */
 function drawElement(ctx: CanvasRenderingContext2D, el: Placed, pose: Pose, colourAmount: number): void {
-  const sprite = spriteById(el.sprite);
-  if (!sprite || pose.alpha <= 0) return;
+  if (pose.alpha <= 0) return;
+  if (el.shapes) {
+    const custom = customLayersFor(el, el.size * CANVAS_HEIGHT);
+    const drawing = roughFor(ctx.canvas);
+    withPose(ctx, el, pose, () => custom.outline.forEach((d) => drawing.draw(d)));
+    return;
+  }
+  const sprite = spriteById(el.sprite ?? "");
+  if (!sprite) return;
   const layers = layersFor(sprite, el.seed, el.size * CANVAS_HEIGHT);
   const rc = roughFor(ctx.canvas);
   if (colourAmount > 0) {

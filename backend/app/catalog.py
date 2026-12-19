@@ -7,9 +7,11 @@ CATALOG_DIR = Path(__file__).resolve().parents[2] / "catalog"
 SPRITES = json.loads((CATALOG_DIR / "sprites.json").read_text())
 MOTIONS = json.loads((CATALOG_DIR / "motions.json").read_text())
 FALLBACK = json.loads((CATALOG_DIR / "fallback-stories.json").read_text())
+PALETTE = json.loads((CATALOG_DIR / "palette.json").read_text())
 
 SPRITE_IDS = tuple(sprite["id"] for sprite in SPRITES)
 MOTION_IDS = tuple(motion["id"] for motion in MOTIONS)
+COLOUR_NAMES = tuple(PALETTE)
 
 
 def sprite_by_id(sprite_id: str) -> dict:

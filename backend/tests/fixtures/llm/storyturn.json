@@ -1,8 +1,30 @@
 {
   "title": "A Boat on the Sea",
-  "elements": [
-    {"stroke_id": "s0", "stroke_role": "path", "sprite": "boat", "motion": "follow_path", "count": 1, "anchor": "along_stroke"},
-    {"stroke_id": null, "stroke_role": "sun", "sprite": "sun", "motion": "twinkle", "count": 1, "anchor": "sky"}
+  "objects": [
+    {
+      "name": "boat",
+      "sprite": null,
+      "shapes": [
+        {"kind": "polygon", "points": [{"x": -0.3, "y": 0.02}, {"x": 0.3, "y": 0.02}, {"x": 0.2, "y": 0.18}, {"x": -0.2, "y": 0.18}], "rx": 0, "ry": 0, "colour": "sea", "filled": true},
+        {"kind": "line", "points": [{"x": 0, "y": 0.02}, {"x": 0, "y": -0.3}], "rx": 0, "ry": 0, "colour": "ink", "filled": false},
+        {"kind": "polygon", "points": [{"x": 0.02, "y": -0.28}, {"x": 0.02, "y": 0}, {"x": 0.22, "y": 0}], "rx": 0, "ry": 0, "colour": "snow", "filled": true}
+      ],
+      "motion": "follow_path",
+      "stroke_id": "s0",
+      "anchor_x": 0.5,
+      "anchor_y": 0.5,
+      "size": 0.3
+    },
+    {
+      "name": "sun",
+      "sprite": "sun",
+      "shapes": [],
+      "motion": "twinkle",
+      "stroke_id": null,
+      "anchor_x": 0.8,
+      "anchor_y": 0.2,
+      "size": 0.22
+    }
   ],
   "story_lines": [
     "Once upon a time, a little boat set sail on the sea.",

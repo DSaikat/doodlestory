@@ -1,10 +1,23 @@
 /** What the renderer draws: strokes, placed sprites and how far the colouring has got. */
 import type { Point, Stroke } from "../strokes/types";
 
-/** A catalog sprite placed on the canvas. Positions are normalised 0..1. */
+/** One shape of a drawn object. Points are in object coordinates, centred on (0, 0). */
+export type CustomShape = {
+  kind: "ellipse" | "polygon" | "line";
+  points: Point[];
+  rx: number;
+  ry: number;
+  /** Hex colour from the shared palette. */
+  colour: string;
+  filled: boolean;
+};
+
+/** An object on the canvas: a catalog sprite (`sprite`) or a drawing (`shapes`). Positions are 0..1. */
 export type Placed = {
   id: string;
-  sprite: string;
+  name: string;
+  sprite: string | null;
+  shapes: CustomShape[] | null;
   motion: string;
   x: number;
   y: number;

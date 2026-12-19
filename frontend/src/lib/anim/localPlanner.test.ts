@@ -25,8 +25,8 @@ describe("planRound", () => {
   it("uses only sprites and motions from the catalog, allowed for that sprite", () => {
     const strokes = [makeStroke(line), makeStroke(tap), makeStroke(loop)];
     for (const el of planRound({ topic: "a boat and a balloon", round: 2, strokes, seed: 9 })) {
-      const sprite = spriteById(el.sprite);
-      expect(sprite, el.sprite).toBeDefined();
+      const sprite = spriteById(el.sprite ?? "");
+      expect(sprite, el.sprite ?? "").toBeDefined();
       expect(sprite!.allowed_motions).toContain(el.motion);
     }
   });

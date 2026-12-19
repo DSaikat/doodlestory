@@ -42,13 +42,13 @@ function elementForStroke(stroke: Stroke, index: number, round: number, topic: s
   if (PATH_KINDS.has(kind)) {
     const mover = spritesForTopic(topic, "follow_path")[0] ?? spriteById("bird")!;
     const end = stroke.points[stroke.points.length - 1];
-    return { id, sprite: mover.id, motion: "follow_path", x: end.x, y: end.y, size: mover.default_size, seed: elementSeed, path: stroke.points };
+    return { id, name: mover.id, sprite: mover.id, shapes: null, motion: "follow_path", x: end.x, y: end.y, size: mover.default_size, seed: elementSeed, path: stroke.points };
   }
 
   const mapped = STROKE_SPRITE[kind] ?? STROKE_SPRITE.dot;
   const sprite = spriteById(mapped.sprite)!;
   const at = kind === "scribble" ? { x: centre.x, y: box.maxY } : centre;
-  return { id, sprite: sprite.id, motion: mapped.motion, x: at.x, y: at.y, size: sprite.default_size, seed: elementSeed, path: [] };
+  return { id, name: sprite.id, sprite: sprite.id, shapes: null, motion: mapped.motion, x: at.x, y: at.y, size: sprite.default_size, seed: elementSeed, path: [] };
 }
 
 /** One extra sprite that matches a word in the topic, placed in a seeded spot. */
@@ -61,7 +61,9 @@ function topicElement(topic: string, round: number, seed: number): Placed | null
   const motion = motions[Math.floor(rng() * motions.length)];
   return {
     id: `r${round}-topic`,
+    name: sprite.id,
     sprite: sprite.id,
+    shapes: null,
     motion,
     x: 0.15 + 0.7 * rng(),
     y: 0.3 + 0.4 * rng(),
