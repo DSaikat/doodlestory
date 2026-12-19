@@ -1,10 +1,23 @@
 /** Which helper message and waiting icon each step shows. */
 import { messages } from "../content/messages";
-import type { StoryState } from "./storyMachine";
+import { isDrawStep, roundBudget, type StoryState } from "./storyMachine";
 
 export type Helper = { lines: string[]; waiting: boolean };
 
 export function helperFor(state: StoryState): Helper {
+  const helper = baseHelper(state);
+  if (isDrawStep(state.step) && isOutOfBudget(state)) {
+    return { ...helper, lines: [...helper.lines, messages.draw.limit] };
+  }
+  return helper;
+}
+
+function isOutOfBudget(state: StoryState): boolean {
+  const { strokesLeft, pointsLeft } = roundBudget(state);
+  return strokesLeft === 0 || pointsLeft === 0;
+}
+
+function baseHelper(state: StoryState): Helper {
   switch (state.step) {
     case "TOPIC":
       return { lines: [messages.topic.welcome(state.name), messages.topic.intro], waiting: false };

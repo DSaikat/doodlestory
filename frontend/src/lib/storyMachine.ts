@@ -1,4 +1,6 @@
 /** Pure state machine for the whole story flow. Invalid events return the same state. */
+import { makeStroke } from "./strokes/stroke";
+import type { Point, Stroke } from "./strokes/types";
 import { isValidName, isValidTopic } from "./validation";
 
 export type DrawStep = "DRAW_1" | "DRAW_2" | "DRAW_3";
@@ -6,13 +8,15 @@ export type ThinkStep = "THINK_1" | "THINK_2" | "THINK_3";
 export type AnimateStep = "ANIMATE_1" | "ANIMATE_2" | "ANIMATE_3";
 export type Step = "NAME" | "TOPIC" | DrawStep | ThinkStep | AnimateStep | "END";
 
-export type Dot = { x: number; y: number };
+export const MAX_STROKES_PER_ROUND = 10;
+export const MAX_POINTS_PER_ROUND = 2000;
 
 export type StoryState = {
   step: Step;
   name: string;
   topic: string;
-  dots: Dot[];
+  strokes: Stroke[];
+  /** Index in `strokes` where the current round starts. */
   roundStart: number;
   storyLines: string[];
 };
@@ -20,7 +24,7 @@ export type StoryState = {
 export type StoryEvent =
   | { type: "NAME_SUBMITTED"; name: string }
   | { type: "TOPIC_SUBMITTED"; topic: string }
-  | { type: "STROKE_ADDED"; dot: Dot }
+  | { type: "STROKE_ADDED"; points: Point[] }
   | { type: "DONE" }
   | { type: "THINK_DONE" }
   | { type: "ANIMATE_DONE"; lines: string[] }
@@ -30,7 +34,7 @@ export const initialState: StoryState = {
   step: "NAME",
   name: "",
   topic: "",
-  dots: [],
+  strokes: [],
   roundStart: 0,
   storyLines: [],
 };
@@ -70,9 +74,24 @@ function isAnimateStep(step: Step): step is AnimateStep {
   return step.startsWith("ANIMATE");
 }
 
-/** True when Done may be pressed: a draw step with at least one new stroke. */
+/** Strokes drawn in the current round. */
+export function roundStrokes(state: StoryState): Stroke[] {
+  return state.strokes.slice(state.roundStart);
+}
+
+/** How many more strokes and raw points this round may take. */
+export function roundBudget(state: StoryState): { strokesLeft: number; pointsLeft: number } {
+  const strokes = roundStrokes(state);
+  const points = strokes.reduce((sum, stroke) => sum + stroke.rawCount, 0);
+  return {
+    strokesLeft: MAX_STROKES_PER_ROUND - strokes.length,
+    pointsLeft: MAX_POINTS_PER_ROUND - points,
+  };
+}
+
+/** True when Done may be pressed: a draw step with at least one stroke this round. */
 export function canFinishDrawing(state: StoryState): boolean {
-  return isDrawStep(state.step) && state.dots.length > state.roundStart;
+  return isDrawStep(state.step) && roundStrokes(state).length > 0;
 }
 
 export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
@@ -85,9 +104,12 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
       if (state.step !== "TOPIC" || !isValidTopic(event.topic)) return state;
       return { ...state, step: "DRAW_1", topic: event.topic.trim() };
 
-    case "STROKE_ADDED":
-      if (!isDrawStep(state.step)) return state;
-      return { ...state, dots: [...state.dots, event.dot] };
+    case "STROKE_ADDED": {
+      if (!isDrawStep(state.step) || event.points.length === 0) return state;
+      const budget = roundBudget(state);
+      if (budget.strokesLeft < 1 || event.points.length > budget.pointsLeft) return state;
+      return { ...state, strokes: [...state.strokes, makeStroke(event.points)] };
+    }
 
     case "DONE":
       if (!isDrawStep(state.step) || !canFinishDrawing(state)) return state;
@@ -103,7 +125,7 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
         ...state,
         step: NEXT_AFTER_ANIMATE[state.step],
         storyLines: [...state.storyLines, ...event.lines],
-        roundStart: state.dots.length,
+        roundStart: state.strokes.length,
       };
 
     case "START_NEW_STORY":

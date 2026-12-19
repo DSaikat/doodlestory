@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { Point } from "./strokes/types";
 import {
   canFinishDrawing,
   initialState,
+  roundBudget,
   storyReducer,
   type StoryEvent,
   type StoryState,
 } from "./storyMachine";
 
-const dot = { x: 0.5, y: 0.5 };
+const tap: Point[] = [{ x: 0.5, y: 0.5 }];
+const line: Point[] = [
+  { x: 0.1, y: 0.5 },
+  { x: 0.9, y: 0.5 },
+];
 
 function run(events: StoryEvent[], from: StoryState = initialState): StoryState {
   return events.reduce(storyReducer, from);
@@ -18,11 +24,11 @@ const toDrawOne = run([
   { type: "TOPIC_SUBMITTED", topic: "a brave little turtle" },
 ]);
 
-/** Draw one dot, press Done, finish thinking and animating: ends on the next draw step. */
+/** Add one tap, press Done, finish thinking and animating: ends on the next draw step. */
 function finishRound(state: StoryState, lines: string[]): StoryState {
   return run(
     [
-      { type: "STROKE_ADDED", dot },
+      { type: "STROKE_ADDED", points: tap },
       { type: "DONE" },
       { type: "THINK_DONE" },
       { type: "ANIMATE_DONE", lines },
@@ -45,8 +51,7 @@ describe("storyReducer: happy path", () => {
   });
 
   it("starts a new story on TOPIC, keeping the name and clearing the rest", () => {
-    const ended = run([{ type: "STROKE_ADDED", dot }], toDrawOne);
-    const finished = finishRound(finishRound(finishRound(ended, ["a"]), ["b"]), ["c"]);
+    const finished = finishRound(finishRound(finishRound(toDrawOne, ["a"]), ["b"]), ["c"]);
     const again = storyReducer(finished, { type: "START_NEW_STORY" });
     expect(again).toEqual({ ...initialState, name: "Mia", step: "TOPIC" });
   });
@@ -63,15 +68,22 @@ describe("storyReducer: valid transitions", () => {
   });
 
   it("DRAW to THINK after Done", () => {
-    const state = run([{ type: "STROKE_ADDED", dot }, { type: "DONE" }], toDrawOne);
+    const state = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
     expect(state.step).toBe("THINK_1");
   });
 
   it("THINK to ANIMATE and ANIMATE to the next DRAW", () => {
-    const thinking = run([{ type: "STROKE_ADDED", dot }, { type: "DONE" }], toDrawOne);
+    const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
     const animating = storyReducer(thinking, { type: "THINK_DONE" });
     expect(animating.step).toBe("ANIMATE_1");
     expect(storyReducer(animating, { type: "ANIMATE_DONE", lines: ["x"] }).step).toBe("DRAW_2");
+  });
+
+  it("stores a stroke with its descriptor", () => {
+    const state = storyReducer(toDrawOne, { type: "STROKE_ADDED", points: line });
+    expect(state.strokes).toHaveLength(1);
+    expect(state.strokes[0].descriptor.kind).toBe("straight");
+    expect(state.strokes[0].rawCount).toBe(2);
   });
 });
 
@@ -94,17 +106,21 @@ describe("storyReducer: invalid events are ignored", () => {
   });
 
   it("ignores strokes outside draw steps", () => {
-    const thinking = run([{ type: "STROKE_ADDED", dot }, { type: "DONE" }], toDrawOne);
-    expect(storyReducer(thinking, { type: "STROKE_ADDED", dot })).toBe(thinking);
-    expect(storyReducer(initialState, { type: "STROKE_ADDED", dot })).toBe(initialState);
+    const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
+    expect(storyReducer(thinking, { type: "STROKE_ADDED", points: tap })).toBe(thinking);
+    expect(storyReducer(initialState, { type: "STROKE_ADDED", points: tap })).toBe(initialState);
   });
 
-  it("refuses Done with no new stroke in this round", () => {
+  it("ignores an empty stroke", () => {
+    expect(storyReducer(toDrawOne, { type: "STROKE_ADDED", points: [] })).toBe(toDrawOne);
+  });
+
+  it("refuses Done with no stroke in this round", () => {
     expect(storyReducer(toDrawOne, { type: "DONE" })).toBe(toDrawOne);
   });
 
   it("refuses Done during THINK and ANIMATE", () => {
-    const thinking = run([{ type: "STROKE_ADDED", dot }, { type: "DONE" }], toDrawOne);
+    const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
     expect(storyReducer(thinking, { type: "DONE" })).toBe(thinking);
     const animating = storyReducer(thinking, { type: "THINK_DONE" });
     expect(storyReducer(animating, { type: "DONE" })).toBe(animating);
@@ -123,5 +139,30 @@ describe("storyReducer: invalid events are ignored", () => {
 
   it("ignores START_NEW_STORY outside END", () => {
     expect(storyReducer(toDrawOne, { type: "START_NEW_STORY" })).toBe(toDrawOne);
+  });
+});
+
+describe("storyReducer: per-round limits", () => {
+  it("allows at most 10 strokes per round", () => {
+    let state = toDrawOne;
+    for (let i = 0; i < 10; i++) state = storyReducer(state, { type: "STROKE_ADDED", points: tap });
+    expect(state.strokes).toHaveLength(10);
+    expect(roundBudget(state).strokesLeft).toBe(0);
+    expect(storyReducer(state, { type: "STROKE_ADDED", points: tap })).toBe(state);
+  });
+
+  it("allows at most 2000 raw points per round", () => {
+    const big = Array.from({ length: 1500 }, (_, i) => ({ x: i / 1500, y: 0.5 }));
+    const once = storyReducer(toDrawOne, { type: "STROKE_ADDED", points: big });
+    expect(roundBudget(once).pointsLeft).toBe(500);
+    const tooBig = Array.from({ length: 501 }, () => ({ x: 0.5, y: 0.5 }));
+    expect(storyReducer(once, { type: "STROKE_ADDED", points: tooBig })).toBe(once);
+    const fits = Array.from({ length: 500 }, () => ({ x: 0.5, y: 0.5 }));
+    expect(storyReducer(once, { type: "STROKE_ADDED", points: fits }).strokes).toHaveLength(2);
+  });
+
+  it("resets the budget for the next round", () => {
+    const after = finishRound(toDrawOne, ["one"]);
+    expect(roundBudget(after)).toEqual({ strokesLeft: 10, pointsLeft: 2000 });
   });
 });

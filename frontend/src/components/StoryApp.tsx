@@ -4,7 +4,14 @@ import { useEffect, useReducer } from "react";
 import { messages } from "../content/messages";
 import { ANIMATE_MS, THINK_MS, placeholderLines } from "../lib/fakeEngine";
 import { helperFor } from "../lib/stepText";
-import { canFinishDrawing, initialState, isDrawStep, roundOf, storyReducer } from "../lib/storyMachine";
+import {
+  canFinishDrawing,
+  initialState,
+  isDrawStep,
+  roundBudget,
+  roundOf,
+  storyReducer,
+} from "../lib/storyMachine";
 import { ActionBar } from "./ActionBar";
 import { EndPanel } from "./EndPanel";
 import { HelperMessage } from "./HelperMessage";
@@ -15,7 +22,6 @@ import { TopicStep } from "./TopicStep";
 
 export function StoryApp() {
   const [state, dispatch] = useReducer(storyReducer, initialState);
-
   const step = state.step;
 
   useEffect(() => {
@@ -36,14 +42,17 @@ export function StoryApp() {
 
   const helper = helperFor(state);
   const drawing = isDrawStep(state.step);
+  const budget = roundBudget(state);
 
   return (
     <>
       {state.topic && <p className="topic">{`${messages.topic.label}: ${state.topic}`}</p>}
       <StoryCanvas
-        dots={state.dots}
+        strokes={state.strokes}
         locked={!drawing}
-        onDot={(dot) => dispatch({ type: "STROKE_ADDED", dot })}
+        strokesLeft={budget.strokesLeft}
+        pointsLeft={budget.pointsLeft}
+        onStroke={(points) => dispatch({ type: "STROKE_ADDED", points })}
       />
       <ActionBar>
         {state.step === "TOPIC" && (

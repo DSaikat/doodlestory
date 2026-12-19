@@ -24,6 +24,7 @@ export const messages = {
     moreDone: "Click Done after drawing the lines",
     continue: "Draw a line or something on the canvas to continue",
     continueDone: "Click Done after drawing",
+    limit: "That is plenty for this round. Click Done to continue.",
   },
   think: {
     great: "That's great, let me see what I can do with it…",
