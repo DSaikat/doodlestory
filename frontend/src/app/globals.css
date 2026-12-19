@@ -179,3 +179,40 @@ button.primary:disabled {
     animation: none;
   }
 }
+
+.topic-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.safety-notice {
+  width: 100%;
+  padding: 12px 20px;
+  border-left: 6px solid #3aa0e8;
+  border-radius: 12px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid #3aa0e8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #22223b;
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}

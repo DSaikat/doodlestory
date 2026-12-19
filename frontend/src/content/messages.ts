@@ -31,6 +31,7 @@ export const messages = {
     beauty: "Beauty, let me think…",
   },
   canvas: { label: "Drawing canvas" },
+  oops: "Oops, my pencil slipped! Let's try that again.",
   controls: { done: "Done", startNew: "Start a new story" },
   end: "The End",
   /** Placeholder story lines per round (beginning, middle, ending). */

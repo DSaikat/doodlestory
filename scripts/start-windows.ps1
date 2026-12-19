@@ -4,7 +4,9 @@ Set-Location (Join-Path $PSScriptRoot "..")
 
 docker build -t doodle-tales .
 docker rm -f doodle-tales 2>$null | Out-Null
-docker run -d --name doodle-tales -p 8000:8000 doodle-tales | Out-Null
+$envArgs = @()
+if (Test-Path .env) { $envArgs = @("--env-file", ".env") }
+docker run -d --name doodle-tales -p 8000:8000 @envArgs doodle-tales | Out-Null
 
 for ($i = 0; $i -lt 30; $i++) {
     try {

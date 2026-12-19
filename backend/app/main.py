@@ -8,6 +8,8 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app import db
+from app.safety.routes import router as safety_router
+from app.security import install_security
 
 STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "out"
 
@@ -20,6 +22,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Doodle Tales", lifespan=lifespan)
+install_security(app, STATIC_DIR)
+app.include_router(safety_router)
 
 
 @app.get("/api/health")

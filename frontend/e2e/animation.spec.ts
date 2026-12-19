@@ -20,16 +20,28 @@ async function drawTwoStrokes(page: Page) {
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.2);
 }
 
+/** Two taps: exact, repeatable input (drag paths can differ between runs in WebKit). */
+async function drawTwoTaps(page: Page) {
+  const box = await canvasOf(page).boundingBox();
+  if (!box) throw new Error("canvas not visible");
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.3);
+}
+
 /** Starts a story, draws round one, and waits until its animation has begun. */
-async function reachAnimation(page: Page) {
+async function reachAnimation(page: Page, draw: (page: Page) => Promise<void> = drawTwoStrokes) {
   await page.goto("/");
   await page.getByLabel(messages.name.label).fill("Mia");
   await page.getByRole("button", { name: messages.name.proceed }).click();
   await page.getByLabel(messages.topic.placeholder).fill("a little boat on the sea");
   await page.getByRole("button", { name: messages.topic.submit }).click();
-  await drawTwoStrokes(page);
+  // The topic is checked before the round starts, and the canvas ignores input until then.
+  await expect(page.getByText(messages.draw.firstDone)).toBeVisible();
+  await draw(page);
   await page.getByRole("button", { name: messages.controls.done }).click();
   await expect(page.getByText(messages.think.great)).toBeHidden({ timeout: 5000 });
+  // Let the animation clock start before any seek, or its start would override the seek.
+  await page.waitForTimeout(300);
 }
 
 test("the same story draws the same frame in two separate runs", async ({ browser }) => {
@@ -38,7 +50,7 @@ test("the same story draws the same frame in two separate runs", async ({ browse
   for (let run = 0; run < 2; run++) {
     const context = await browser.newContext({ viewport: { width: 1024, height: 800 } });
     const page = await context.newPage();
-    await reachAnimation(page);
+    await reachAnimation(page, drawTwoTaps);
     frames.push(
       await page.evaluate(
         (ms) => {

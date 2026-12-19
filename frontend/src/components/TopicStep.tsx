@@ -1,37 +1,59 @@
 import { useState } from "react";
 import { messages } from "../content/messages";
+import { checkSafety } from "../lib/safety";
 import { isValidTopic } from "../lib/validation";
+import { SafetyNotice, type Notice } from "./SafetyNotice";
 
 type Props = { onSubmit: (topic: string) => void };
 
 export function TopicStep({ onSubmit }: Props) {
   const [topic, setTopic] = useState("");
-  const [showError, setShowError] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [checking, setChecking] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isValidTopic(topic)) {
-      setShowError(true);
+      setNotice({ message: messages.topic.invalid });
       return;
     }
-    onSubmit(topic);
+    setChecking(true);
+    try {
+      const result = await checkSafety("topic", topic);
+      if (result.ok) onSubmit(topic);
+      else setNotice({ message: result.message ?? messages.oops, suggestions: result.suggestions });
+    } catch {
+      setNotice({ message: messages.oops });
+    } finally {
+      setChecking(false);
+    }
   }
 
   return (
-    <form className="topic-form" onSubmit={handleSubmit} noValidate>
-      <input
-        className="text-input"
-        aria-label={messages.topic.placeholder}
-        placeholder={messages.topic.placeholder}
-        value={topic}
-        onChange={(event) => setTopic(event.target.value)}
-        autoComplete="off"
-        maxLength={120}
-      />
-      <button className="primary" type="submit">
-        {messages.topic.submit}
-      </button>
-      {showError && <p className="error">{messages.topic.invalid}</p>}
-    </form>
+    <div className="topic-step">
+      <form className="topic-form" onSubmit={handleSubmit} noValidate>
+        <input
+          className="text-input"
+          aria-label={messages.topic.placeholder}
+          placeholder={messages.topic.placeholder}
+          value={topic}
+          onChange={(event) => setTopic(event.target.value)}
+          autoComplete="off"
+          maxLength={120}
+        />
+        <button className="primary" type="submit" disabled={checking}>
+          {messages.topic.submit}
+        </button>
+      </form>
+      {notice && (
+        <SafetyNotice
+          notice={notice}
+          onPick={(suggestion) => {
+            setTopic(suggestion);
+            setNotice(null);
+          }}
+        />
+      )}
+    </div>
   );
 }

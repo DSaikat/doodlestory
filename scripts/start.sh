@@ -8,7 +8,9 @@ CONTAINER=doodle-tales
 
 docker build -t "$IMAGE" .
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-docker run -d --name "$CONTAINER" -p 8000:8000 "$IMAGE" >/dev/null
+ENV_ARGS=()
+[ -f .env ] && ENV_ARGS=(--env-file .env)
+docker run -d --name "$CONTAINER" -p 8000:8000 "${ENV_ARGS[@]}" "$IMAGE" >/dev/null
 
 for _ in $(seq 1 30); do
   if curl -fs http://localhost:8000/api/health >/dev/null 2>&1; then

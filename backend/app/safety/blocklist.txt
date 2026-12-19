@@ -1,0 +1,66 @@
+# Blocklist for topics and names. One entry per line: category|term
+# Terms are lowercase plain words or phrases. Humans maintain this list.
+# Categories: profanity, sexual, drugs, weapons, violence, death, hate, brand, self_harm
+profanity|fuck
+profanity|shit
+profanity|bitch
+profanity|asshole
+profanity|bastard
+sexual|sex
+sexual|porn
+sexual|nude
+sexual|naked
+sexual|erotic
+sexual|orgasm
+drugs|drugs
+drugs|cocaine
+drugs|heroin
+drugs|meth
+drugs|marijuana
+drugs|weed
+drugs|vodka
+drugs|whiskey
+drugs|beer
+drugs|wine
+drugs|drunk
+drugs|cigarette
+weapons|gun
+weapons|guns
+weapons|rifle
+weapons|pistol
+weapons|bomb
+weapons|grenade
+weapons|bullet
+weapons|explosive
+weapons|knife
+weapons|knives
+violence|kill
+violence|murder
+violence|blood
+violence|bloody
+violence|gore
+violence|stab
+violence|torture
+death|death
+death|corpse
+death|dead body
+hate|nazi
+hate|racist
+brand|pokemon
+brand|pikachu
+brand|mickey mouse
+brand|spiderman
+brand|batman
+brand|superman
+brand|minecraft
+brand|fortnite
+brand|barbie
+brand|peppa pig
+brand|harry potter
+brand|disney
+self_harm|suicide
+self_harm|suicidal
+self_harm|kill myself
+self_harm|hurt myself
+self_harm|cut myself
+self_harm|end my life

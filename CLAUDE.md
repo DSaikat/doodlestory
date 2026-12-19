@@ -151,9 +151,9 @@ Interaction rules:
 
 ## AI design
 
-When writing code that calls LLMs, use LiteLLM via OpenRouter. Read the model from env `LLM_MODEL` (default `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`; LiteLLM needs the `openrouter/` prefix). Use **Structured Outputs** for every call so replies can be validated and used directly.
+When writing code that calls LLMs, use LiteLLM directly with the OpenAI API (not OpenRouter). Read the model from env `LLM_MODEL` (default `openai/gpt-6-luna`). Use **Structured Outputs** for every call so replies can be validated and used directly.
 
-There is an `OPENROUTER_API_KEY` in the `.env` file in the project root. `.env` is git-ignored and never baked into the image.
+There is an `OPENAI_API_KEY` in the `.env` file in the project root. `.env` is git-ignored and never baked into the image.
 
 `llm.complete_structured(schema, messages)` does the following:
 - 15 s timeout
@@ -321,10 +321,26 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
 - Grow the catalog to about 30 sprites, accessibility pass (axe, keyboard, contrast, focus), tablet layouts, Firefox E2E, loading and error states, performance check, a red-team pass on the safety suite (add any new bypasses as cases), and a README.
 
 ## Implementation status
-- **Iteration 0 (Scaffold): done**, on branch `DT-0-scaffold`.
+
+**Project status (updated 2026-12-19)**
+- **Where we are:** Iterations 0 to 3 are built, tested and pushed. Each has its own branch, stacked on the one before. The user has tested the app through Iteration 3. Their feedback was partly fixed on `DT-3-animation-engine`. Iteration 4 is not started and waits for the user's go-ahead.
+- **Branches:** `DT-0-scaffold`, `DT-1-screens-flow`, `DT-2-drawing-canvas`, `DT-3-animation-engine`, all pushed to origin. No PRs are open. The user opens and merges PRs by hand, per step 6 of the workflow.
+- **Gate:** `scripts/test-all.sh` passes on `DT-3-animation-engine`. Counts: backend 3, frontend unit 96, end-to-end 30 passed and 2 skipped, Docker health 1.
+- **Open decisions for the user:**
+  1. Lint: `npm run lint` needs `eslint-config-next` or `typescript-eslint`. Neither is on the approved list, so neither has been added.
+  2. `@types/react`, `@types/react-dom` and `@types/node` are in the branch but not on the approved list. Without them, `tsc` fails on every JSX file.
+  3. The GitHub connector returns 404 for `DSaikat/doodlestory`, so PRs can't be opened from here. Access needs to be granted, or the PRs opened by hand.
+- **Known gaps against the spec:**
+  - Sketches don't follow the story, and the story doesn't change with the theme. Both need the AI planner (Iteration 5).
+  - The sign-in / sign-up panel (Iteration 7) and the Download button (Iteration 6) are not built.
+  - The Linux and Windows scripts have not been run on those platforms.
+  - Real iPad hardware has not been tested.
+- **Local environment:** a `doodle-tales` Docker container may still be running on port 8000 from an earlier build. Restart it with `scripts/start.sh` to see the current code.
+
+**Iteration 0 (Scaffold): done**, on branch `DT-0-scaffold`.
   - Built: Docker multi-stage image (Node builds the Next static export, Python serves it), FastAPI with `GET /api/health` (`db: ok`), SQLite `init_db()` recreated from `schema.sql` on every start, the placeholder page at `/`, `scripts/start.sh` / `stop.sh` (plus Linux and Windows variants), and `scripts/test-all.sh`.
   - Test counts: backend 3 (ruff clean; 2 health/DB tests, 1 safety case-file test), frontend unit 1 (Vitest), end-to-end 2 (Playwright Chromium + WebKit), Docker health check 1.
-  - Deferred: `npm run lint` is not wired up. An ESLint config needs `eslint-config-next` or `typescript-eslint`, which are not in Approved dependencies, so this is waiting on approval. The Linux and Windows scripts are not run here (Mac only). `catalog/` is not created yet, and the Dockerfile does not copy it until Iteration 3.
+  - Deferred: `npm run lint` is not wired up. An ESLint config needs `eslint-config-next` or `typescript-eslint`, which are not in Approved dependencies, so this is waiting on approval. The Linux and Windows scripts are not run here (Mac only). `catalog/` was added in Iteration 3, and the Dockerfile copies it into the frontend build stage.
 - **Iteration 1 (Screens and flow): done**, on branch `DT-1-screens-flow`.
   - Built: `content/messages.ts` (every user-facing string), name and topic format checks, the pure state machine in `lib/storyMachine.ts` covering all states from NAME to END, helper text per step, a fake engine (2 s think, 5 s animate, placeholder story lines), and Start a new story. Single column layout, Nunito font, 48 px buttons, visible focus ring.
   - Test counts: backend 3 (ruff clean), frontend unit 35 (Vitest: every valid transition, invalid events, validation, helper text), end-to-end 4 (Playwright Chromium and WebKit: the Page 1 to 8 walk and Start a new story, plus the Iteration 0 home test), Docker health check 1.
@@ -341,7 +357,14 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Deferred: the planner does not yet store stroke roles or the `count` field from the schema (Iteration 5). Story lines are still placeholders, and so is the fallback catalog (`fallback-stories.json`, Iteration 5). The think step is still a fixed 2 s. The Dockerfile copies `catalog/` into the frontend stage only, not the backend stage (the backend needs it for the schema in Iteration 4). Only 12 sprites so far (about 30 in Iteration 8). The 60 fps target is measured only in headless browsers, not on a mid-range laptop or tablet.
   - Fixes after user testing: the colouring sweep now covers the whole canvas (a solid sky-blue wash under the strokes and sprites), not only the sprites. "The End" is a large, styled banner (Leaf Green darkened to #237A4B for AA contrast, honouring prefers-reduced-motion). The walk-through test checks the sweep left to right at 3.5 s and full colour at 5 s.
   - Not yet addressed, by design: the sketches do not yet follow the story, and the story does not change with the theme. Both need the AI story and scene planning (Iteration 5).
-- Iteration 4 to Iteration 8: **not started**
+- **Iteration 4 (LLM plumbing and safety layer): done**, on branch `DT-4-safety-llm`.
+  - Built: `app/llm.py` (LiteLLM, structured JSON output with a 15 s timeout, one retry on a bad reply, `LLM_MODE=fake` reads fixtures). Normaliser (accents, look-alike letters, leetspeak, spaced and repeated letters), blocklist (`backend/app/safety/blocklist.txt`), PII checks, prompt-injection checks, LLM moderation of topics, friendly messages with suggestion chips, `POST /api/safety/check` (stateless, not logged, 60 per minute per IP, raised only in the end-to-end server), 32 KB body limit, same-origin check for writes, and security headers. Frontend name and topic steps call the check and show the message, the suggestions, or the "Oops" fallback.
+  - CSP deviation: Next's static export needs inline bootstrap scripts, and the strict policy blocked them, so the page would not hydrate. The policy now allows exactly the build's inline scripts by SHA-256 hash, computed at startup. `'unsafe-inline'` is not used for scripts.
+  - Model: default `openai/gpt-6-luna` through the OpenAI key. Not verified: live testing was skipped at the user's request, so no real model call has been made and the live pass rate is not measured. The first real call will show whether the model name is valid. The OpenRouter route was dropped: its free models were degraded or rate-limited, and the requested free gpt-oss model was not available through OpenAI.
+  - Test counts: backend 291 (ruff clean; includes 263 safety cases, endpoint and header tests, LLM retry tests), frontend unit 96, end-to-end 50 passed and 2 skipped (safety flows, blocked name, personal details, self-harm, network-failure fallback, and the existing suites), Docker health 1. The live safety suite is opt-in (`uv run pytest -m live`) and was not run.
+  - Fixes found while testing: a rate limit shared by every browser test; a race where the canvas ignored taps before the round started (the topic is now checked first); a WebKit drag-path difference that made the frame-stability test flaky (it now uses taps).
+  - Deferred: the chunked request body is not capped (only Content-Length is checked). The blocklist is a starter list for humans to own. The live pass rate is pending.
+- Iteration 5 to Iteration 8: **not started**
 
 (Claude: after each iteration, record what was built, the test counts per layer, the PR number and anything deferred, in the same style as above.)
 

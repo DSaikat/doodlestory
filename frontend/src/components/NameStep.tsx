@@ -1,20 +1,32 @@
 import { useState } from "react";
 import { messages } from "../content/messages";
+import { checkSafety } from "../lib/safety";
 import { isValidName } from "../lib/validation";
+import { SafetyNotice, type Notice } from "./SafetyNotice";
 
 type Props = { onSubmit: (name: string) => void };
 
 export function NameStep({ onSubmit }: Props) {
   const [name, setName] = useState("");
-  const [showError, setShowError] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [checking, setChecking] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isValidName(name)) {
-      setShowError(true);
+      setNotice({ message: messages.name.invalid });
       return;
     }
-    onSubmit(name);
+    setChecking(true);
+    try {
+      const result = await checkSafety("name", name);
+      if (result.ok) onSubmit(name);
+      else setNotice({ message: result.message ?? messages.oops });
+    } catch {
+      setNotice({ message: messages.oops });
+    } finally {
+      setChecking(false);
+    }
   }
 
   return (
@@ -30,11 +42,11 @@ export function NameStep({ onSubmit }: Props) {
           autoComplete="off"
           maxLength={20}
         />
-        <button className="primary" type="submit">
+        <button className="primary" type="submit" disabled={checking}>
           {messages.name.proceed}
         </button>
       </form>
-      {showError && <p className="error">{messages.name.invalid}</p>}
+      {notice && <SafetyNotice notice={notice} onPick={() => undefined} />}
     </section>
   );
 }
