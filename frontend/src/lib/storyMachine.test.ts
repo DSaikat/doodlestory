@@ -9,6 +9,9 @@ import {
   type StoryState,
 } from "./storyMachine";
 
+/** A stock story (no sprites), so the local planner places this round's sprites. */
+const story = (lines: string[]) => ({ title: null, elements: null, story_lines: lines, fallback: true });
+
 const tap: Point[] = [{ x: 0.5, y: 0.5 }];
 const line: Point[] = [
   { x: 0.1, y: 0.5 },
@@ -30,8 +33,8 @@ function finishRound(state: StoryState, lines: string[]): StoryState {
     [
       { type: "STROKE_ADDED", points: tap },
       { type: "DONE" },
-      { type: "THINK_DONE" },
-      { type: "ANIMATE_DONE", lines },
+      { type: "THINK_DONE", story: story(lines) },
+      { type: "ANIMATE_DONE" },
     ],
     state,
   );
@@ -74,9 +77,9 @@ describe("storyReducer: valid transitions", () => {
 
   it("THINK to ANIMATE and ANIMATE to the next DRAW", () => {
     const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
-    const animating = storyReducer(thinking, { type: "THINK_DONE" });
+    const animating = storyReducer(thinking, { type: "THINK_DONE", story: story(["x"]) });
     expect(animating.step).toBe("ANIMATE_1");
-    expect(storyReducer(animating, { type: "ANIMATE_DONE", lines: ["x"] }).step).toBe("DRAW_2");
+    expect(storyReducer(animating, { type: "ANIMATE_DONE" }).step).toBe("DRAW_2");
   });
 
   it("stores a stroke with its descriptor", () => {
@@ -122,7 +125,7 @@ describe("storyReducer: invalid events are ignored", () => {
   it("refuses Done during THINK and ANIMATE", () => {
     const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
     expect(storyReducer(thinking, { type: "DONE" })).toBe(thinking);
-    const animating = storyReducer(thinking, { type: "THINK_DONE" });
+    const animating = storyReducer(thinking, { type: "THINK_DONE", story: story(["x"]) });
     expect(storyReducer(animating, { type: "DONE" })).toBe(animating);
   });
 
@@ -133,8 +136,8 @@ describe("storyReducer: invalid events are ignored", () => {
   });
 
   it("ignores THINK_DONE and ANIMATE_DONE in the wrong step", () => {
-    expect(storyReducer(toDrawOne, { type: "THINK_DONE" })).toBe(toDrawOne);
-    expect(storyReducer(toDrawOne, { type: "ANIMATE_DONE", lines: ["x"] })).toBe(toDrawOne);
+    expect(storyReducer(toDrawOne, { type: "THINK_DONE", story: story(["x"]) })).toBe(toDrawOne);
+    expect(storyReducer(toDrawOne, { type: "ANIMATE_DONE" })).toBe(toDrawOne);
   });
 
   it("ignores START_NEW_STORY outside END", () => {
@@ -176,26 +179,29 @@ describe("storyReducer: sprites and animation plan", () => {
     ]).seed);
   });
 
-  it("plans this round's sprites at Done", () => {
+  it("sets this round's sprites when the story arrives, not before", () => {
     const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
-    expect(thinking.plan.length).toBeGreaterThan(0);
-    expect(thinking.elements).toEqual([]);
+    expect(thinking.plan).toEqual([]);
+    const animating = storyReducer(thinking, { type: "THINK_DONE", story: story(["x"]) });
+    expect(animating.plan.length).toBeGreaterThan(0);
+    expect(animating.elements).toEqual([]);
   });
 
   it("commits the plan to the resting sprites when the animation ends", () => {
     const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
-    const planned = thinking.plan;
-    const after = storyReducer(storyReducer(thinking, { type: "THINK_DONE" }), {
-      type: "ANIMATE_DONE",
-      lines: ["x"],
-    });
+    const animating = storyReducer(thinking, { type: "THINK_DONE", story: story(["x"]) });
+    const planned = animating.plan;
+    const after = storyReducer(animating, { type: "ANIMATE_DONE" });
     expect(after.elements).toEqual(planned);
     expect(after.plan).toEqual([]);
   });
 
   it("keeps earlier sprites on the canvas in later rounds", () => {
     const next = finishRound(toDrawOne, ["one"]);
-    const second = run([{ type: "STROKE_ADDED", points: line }, { type: "DONE" }], next);
+    const second = run(
+      [{ type: "STROKE_ADDED", points: line }, { type: "DONE" }, { type: "THINK_DONE", story: story(["y"]) }],
+      next,
+    );
     expect(second.elements.length).toBeGreaterThan(0);
     expect(second.plan.length).toBeGreaterThan(0);
   });

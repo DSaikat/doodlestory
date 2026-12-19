@@ -34,19 +34,4 @@ export const messages = {
   oops: "Oops, my pencil slipped! Let's try that again.",
   controls: { done: "Done", startNew: "Start a new story" },
   end: "The End",
-  /** Placeholder story lines per round (beginning, middle, ending). */
-  placeholderStory: [
-    [
-      "Once upon a time, a little friend set out on a new adventure.",
-      "The sun smiled down on the path ahead.",
-    ],
-    [
-      "Along the way, the friend found a surprise waiting.",
-      "Everything sparkled as they went on together.",
-    ],
-    [
-      "At last, the friend came home with a happy heart.",
-      "And they all lived happily ever after.",
-    ],
-  ],
 } as const;

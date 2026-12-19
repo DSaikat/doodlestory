@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useReducer } from "react";
 import { messages } from "../content/messages";
 import type { Colour, SceneBase } from "../lib/anim/scene";
-import { ANIMATE_MS, THINK_MS, placeholderLines } from "../lib/fakeEngine";
+import { ANIMATE_MS, THINK_MS } from "../lib/fakeEngine";
 import { helperFor } from "../lib/stepText";
+import { requestStory, type TurnRequest } from "../lib/story";
 import {
   canFinishDrawing,
   initialState,
   isDrawStep,
   roundBudget,
   roundOf,
+  roundStrokes,
   storyReducer,
+  type StoryState,
   type Step,
 } from "../lib/storyMachine";
 import { ActionBar } from "./ActionBar";
@@ -27,15 +30,22 @@ export function StoryApp() {
   const step = state.step;
 
   useEffect(() => {
-    if (step.startsWith("THINK")) {
-      const id = setTimeout(() => dispatch({ type: "THINK_DONE" }), THINK_MS);
-      return () => clearTimeout(id);
-    }
-    if (step.startsWith("ANIMATE")) {
-      const lines = placeholderLines(roundOf(step));
-      const id = setTimeout(() => dispatch({ type: "ANIMATE_DONE", lines }), ANIMATE_MS);
-      return () => clearTimeout(id);
-    }
+    if (!step.startsWith("THINK")) return;
+    let current = true;
+    const minimum = new Promise<void>((resolve) => setTimeout(resolve, THINK_MS));
+    const story = requestStory(turnRequest(state, roundOf(step)));
+    void Promise.all([minimum, story]).then(([, result]) => {
+      if (current) dispatch({ type: "THINK_DONE", story: result });
+    });
+    return () => {
+      current = false;
+    };
+  }, [step]);
+
+  useEffect(() => {
+    if (!step.startsWith("ANIMATE")) return;
+    const id = setTimeout(() => dispatch({ type: "ANIMATE_DONE" }), ANIMATE_MS);
+    return () => clearTimeout(id);
   }, [step]);
 
   const animating = state.step.startsWith("ANIMATE");
@@ -88,7 +98,7 @@ export function StoryApp() {
           </button>
         )}
       </ActionBar>
-      <StoryPanel lines={state.storyLines} />
+      <StoryPanel title={state.title} lines={state.storyLines} />
       <HelperMessage lines={helper.lines} waiting={helper.waiting} />
     </>
   );
@@ -99,4 +109,15 @@ function colourFor(step: Step): Colour {
   if (step === "ANIMATE_3") return "progressive";
   if (step === "END") return "full";
   return "none";
+}
+
+/** What the server needs for one turn: topic, this round's stroke shapes, and the story so far. */
+function turnRequest(state: StoryState, round: number): TurnRequest {
+  return {
+    topic: state.topic,
+    round,
+    strokes: roundStrokes(state).map((stroke, index) => ({ id: `s${index}`, ...stroke.descriptor })),
+    story_so_far: state.storyLines,
+    elements_so_far: state.elements.map((element) => ({ sprite: element.sprite, motion: element.motion })),
+  };
 }

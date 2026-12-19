@@ -1,0 +1,11 @@
+{
+  "title": "A Boat on the Sea",
+  "elements": [
+    {"stroke_id": "s0", "stroke_role": "path", "sprite": "boat", "motion": "follow_path", "count": 1, "anchor": "along_stroke"},
+    {"stroke_id": null, "stroke_role": "sun", "sprite": "sun", "motion": "twinkle", "count": 1, "anchor": "sky"}
+  ],
+  "story_lines": [
+    "Once upon a time, a little boat set sail on the sea.",
+    "The sun smiled, and the boat sailed on happily."
+  ]
+}

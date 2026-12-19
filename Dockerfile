@@ -13,6 +13,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
+COPY catalog /app/catalog
 COPY backend/app ./app
 COPY --from=frontend /app/frontend/out /app/frontend/out
 ENV PATH="/app/backend/.venv/bin:$PATH" \

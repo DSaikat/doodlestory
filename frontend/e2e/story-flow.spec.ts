@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { messages } from "../src/content/messages";
+import { FAKE_STORY_LINES } from "./story-lines";
 
 const CANVAS_POINT = { x: 300, y: 150 };
 
@@ -63,13 +64,13 @@ test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
   await expect(page.getByText(messages.think.great)).toBeVisible();
   await expect(done).toBeDisabled();
   await expect(page.getByText(messages.draw.moreDone)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(messages.placeholderStory[0][0])).toBeVisible();
+  await expect(page.getByText(FAKE_STORY_LINES[0]).first()).toBeVisible();
   await expect(done).toBeDisabled();
 
   // Round 2.
   await drawAndFinish(page);
   await expect(page.getByText(messages.draw.continueDone)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(messages.placeholderStory[1][0])).toBeVisible();
+  await expect(page.getByText(FAKE_STORY_LINES[0]).first()).toBeVisible();
 
   // Round 3: ending, then The End.
   await drawAndFinish(page);
@@ -90,7 +91,7 @@ test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
   await expect(theEnd).toBeVisible({ timeout: 15_000 });
   const size = await theEnd.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size).toBeGreaterThanOrEqual(56);
-  await expect(page.getByText(messages.placeholderStory[2][1])).toBeVisible();
+  await expect(page.getByText(FAKE_STORY_LINES[1]).first()).toBeVisible();
   await expect(done).toHaveCount(0);
   expect(await colouredPixels(canvasOf())).toBeGreaterThan(1000);
 

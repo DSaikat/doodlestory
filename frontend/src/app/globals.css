@@ -216,3 +216,9 @@ button.primary:disabled {
   font-size: 18px;
   cursor: pointer;
 }
+
+.story-title {
+  margin: 0 0 8px;
+  color: #5b3fa8;
+  font-size: 26px;
+}

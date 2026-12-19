@@ -1,7 +1,9 @@
 /** Pure state machine for the whole story flow. Invalid events return the same state. */
+import { placedFromStory } from "./anim/fromStory";
 import { planRound } from "./anim/localPlanner";
 import type { Placed } from "./anim/scene";
 import { hashString } from "./anim/rng";
+import type { StoryResult } from "./story";
 import { makeStroke } from "./strokes/stroke";
 import type { Point, Stroke } from "./strokes/types";
 import { isValidName, isValidTopic } from "./validation";
@@ -26,8 +28,12 @@ export type StoryState = {
   seed: number;
   /** Sprites placed by earlier rounds. */
   elements: Placed[];
-  /** This round's sprites, planned at Done and shown during the animation. */
+  /** This round's sprites, set when the story arrives and shown during the animation. */
   plan: Placed[];
+  /** This round's story lines, added to the panel when the animation ends. */
+  pendingLines: string[];
+  /** The story title, from round 1. */
+  title: string | null;
 };
 
 export type StoryEvent =
@@ -35,8 +41,8 @@ export type StoryEvent =
   | { type: "TOPIC_SUBMITTED"; topic: string }
   | { type: "STROKE_ADDED"; points: Point[] }
   | { type: "DONE" }
-  | { type: "THINK_DONE" }
-  | { type: "ANIMATE_DONE"; lines: string[] }
+  | { type: "THINK_DONE"; story: StoryResult }
+  | { type: "ANIMATE_DONE" }
   | { type: "START_NEW_STORY" };
 
 export const initialState: StoryState = {
@@ -49,6 +55,8 @@ export const initialState: StoryState = {
   seed: 0,
   elements: [],
   plan: [],
+  pendingLines: [],
+  title: null,
 };
 
 const THINK_AFTER_DRAW: Record<DrawStep, ThinkStep> = {
@@ -125,22 +133,32 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
 
     case "DONE":
       if (!isDrawStep(state.step) || !canFinishDrawing(state)) return state;
+      return { ...state, step: THINK_AFTER_DRAW[state.step] };
+
+    case "THINK_DONE": {
+      if (!isThinkStep(state.step)) return state;
+      const round = roundOf(state.step);
+      const strokes = roundStrokes(state);
+      const { story } = event;
+      const plan = story.elements
+        ? placedFromStory(story.elements, strokes, round, state.seed)
+        : planRound({ topic: state.topic, round, strokes, seed: state.seed });
       return {
         ...state,
-        step: THINK_AFTER_DRAW[state.step],
-        plan: planRound({ topic: state.topic, round: roundOf(state.step), strokes: roundStrokes(state), seed: state.seed }),
+        step: ANIMATE_AFTER_THINK[state.step],
+        plan,
+        pendingLines: story.story_lines,
+        title: round === 1 ? story.title : state.title,
       };
-
-    case "THINK_DONE":
-      if (!isThinkStep(state.step)) return state;
-      return { ...state, step: ANIMATE_AFTER_THINK[state.step] };
+    }
 
     case "ANIMATE_DONE":
       if (!isAnimateStep(state.step)) return state;
       return {
         ...state,
         step: NEXT_AFTER_ANIMATE[state.step],
-        storyLines: [...state.storyLines, ...event.lines],
+        storyLines: [...state.storyLines, ...state.pendingLines],
+        pendingLines: [],
         roundStart: state.strokes.length,
         elements: [...state.elements, ...state.plan],
         plan: [],
