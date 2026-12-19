@@ -1,0 +1,50 @@
+import { expect, test, type Page } from "@playwright/test";
+import { messages } from "../src/content/messages";
+
+const CANVAS_POINT = { x: 300, y: 150 };
+
+/** Tap the canvas once, then press Done once the button is enabled. */
+async function drawAndFinish(page: Page) {
+  await page.getByRole("img", { name: messages.canvas.label }).click({ position: CANVAS_POINT });
+  await page.getByRole("button", { name: messages.controls.done }).click();
+}
+
+test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
+  test.setTimeout(120_000);
+  const done = page.getByRole("button", { name: messages.controls.done });
+
+  await page.goto("/");
+  await page.getByLabel(messages.name.label).fill("Mia");
+  await page.getByRole("button", { name: messages.name.proceed }).click();
+
+  await expect(page.getByText(messages.topic.welcome("Mia"))).toBeVisible();
+  await page.getByLabel(messages.topic.placeholder).fill("a brave little turtle");
+  await page.getByRole("button", { name: messages.topic.submit }).click();
+
+  await expect(page.getByText(messages.draw.firstDone)).toBeVisible();
+  await expect(done).toBeDisabled();
+
+  // Round 1: draw, think, animate, then draw again.
+  await drawAndFinish(page);
+  await expect(page.getByText(messages.think.great)).toBeVisible();
+  await expect(done).toBeDisabled();
+  await expect(page.getByText(messages.draw.moreDone)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(messages.placeholderStory[0][0])).toBeVisible();
+  await expect(done).toBeDisabled();
+
+  // Round 2.
+  await drawAndFinish(page);
+  await expect(page.getByText(messages.draw.continueDone)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(messages.placeholderStory[1][0])).toBeVisible();
+
+  // Round 3: ending, then The End.
+  await drawAndFinish(page);
+  await expect(page.getByText(messages.think.beauty)).toBeVisible();
+  await expect(page.getByText(messages.end)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(messages.placeholderStory[2][1])).toBeVisible();
+  await expect(done).toHaveCount(0);
+
+  await page.getByRole("button", { name: messages.controls.startNew }).click();
+  await expect(page.getByText(messages.topic.welcome("Mia"))).toBeVisible();
+  await expect(page.getByLabel(messages.topic.placeholder)).toBeVisible();
+});

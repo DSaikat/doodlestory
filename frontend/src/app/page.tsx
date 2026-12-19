@@ -1,8 +1,11 @@
+import { messages } from "../content/messages";
+import { StoryApp } from "../components/StoryApp";
+
 export default function Home() {
   return (
-    <main>
-      <h1>Doodle Tales</h1>
-      <p>Coming soon.</p>
+    <main className="app">
+      <h1>{messages.app.title}</h1>
+      <StoryApp />
     </main>
   );
 }

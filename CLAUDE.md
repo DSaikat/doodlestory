@@ -325,7 +325,11 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Built: Docker multi-stage image (Node builds the Next static export, Python serves it), FastAPI with `GET /api/health` (`db: ok`), SQLite `init_db()` recreated from `schema.sql` on every start, the placeholder page at `/`, `scripts/start.sh` / `stop.sh` (plus Linux and Windows variants), and `scripts/test-all.sh`.
   - Test counts: backend 3 (ruff clean; 2 health/DB tests, 1 safety case-file test), frontend unit 1 (Vitest), end-to-end 2 (Playwright Chromium + WebKit), Docker health check 1.
   - Deferred: `npm run lint` is not wired up. An ESLint config needs `eslint-config-next` or `typescript-eslint`, which are not in Approved dependencies, so this is waiting on approval. The Linux and Windows scripts are not run here (Mac only). `catalog/` is not created yet, and the Dockerfile does not copy it until Iteration 3.
-- Iteration 1 to Iteration 8: **not started**
+- **Iteration 1 (Screens and flow): done**, on branch `DT-1-screens-flow`.
+  - Built: `content/messages.ts` (every user-facing string), name and topic format checks, the pure state machine in `lib/storyMachine.ts` covering all states from NAME to END, helper text per step, a fake engine (2 s think, 5 s animate, placeholder story lines), and Start a new story. Single column layout, Nunito font, 48 px buttons, visible focus ring.
+  - Test counts: backend 3 (ruff clean), frontend unit 35 (Vitest: every valid transition, invalid events, validation, helper text), end-to-end 4 (Playwright Chromium and WebKit: the Page 1 to 8 walk and Start a new story, plus the Iteration 0 home test), Docker health check 1.
+  - Deferred: taps that add dots are a stand-in for real strokes (Iteration 2). The Sign in / Sign up link and AUTH panel (Iteration 7). The Download button in END (Iteration 6). The 10-stroke limit (Iteration 2). `npm run lint` (waiting on approval, see Iteration 0).
+- Iteration 2 to Iteration 8: **not started**
 
 (Claude: after each iteration, record what was built, the test counts per layer, the PR number and anything deferred, in the same style as above.)
 
