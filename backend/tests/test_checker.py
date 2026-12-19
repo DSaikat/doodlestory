@@ -59,3 +59,8 @@ def test_local_checks_run_before_the_model(monkeypatch):
 @pytest.mark.parametrize("text", ["ab", "x" * 121])
 def test_topic_length_is_checked_on_the_server(text):
     assert checker.check_topic(text).category == "length"
+
+
+def test_moderation_schema_forbids_extra_fields():
+    """OpenAI strict structured outputs reject schemas without additionalProperties: false."""
+    assert Moderation.model_json_schema()["additionalProperties"] is False

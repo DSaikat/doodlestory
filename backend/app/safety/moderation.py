@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.llm import complete_structured
 
@@ -30,6 +30,9 @@ self-harm, real people, brands or franchise characters. Reply only with the JSON
 
 
 class Moderation(BaseModel):
+    # Strict structured outputs need additionalProperties: false in the schema.
+    model_config = ConfigDict(extra="forbid")
+
     safe: bool
     category: Category
     softenable: bool
