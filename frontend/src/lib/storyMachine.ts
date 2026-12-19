@@ -1,4 +1,7 @@
 /** Pure state machine for the whole story flow. Invalid events return the same state. */
+import { planRound } from "./anim/localPlanner";
+import type { Placed } from "./anim/scene";
+import { hashString } from "./anim/rng";
 import { makeStroke } from "./strokes/stroke";
 import type { Point, Stroke } from "./strokes/types";
 import { isValidName, isValidTopic } from "./validation";
@@ -19,6 +22,12 @@ export type StoryState = {
   /** Index in `strokes` where the current round starts. */
   roundStart: number;
   storyLines: string[];
+  /** Seed for every seeded choice in this story, taken from the topic. */
+  seed: number;
+  /** Sprites placed by earlier rounds. */
+  elements: Placed[];
+  /** This round's sprites, planned at Done and shown during the animation. */
+  plan: Placed[];
 };
 
 export type StoryEvent =
@@ -37,6 +46,9 @@ export const initialState: StoryState = {
   strokes: [],
   roundStart: 0,
   storyLines: [],
+  seed: 0,
+  elements: [],
+  plan: [],
 };
 
 const THINK_AFTER_DRAW: Record<DrawStep, ThinkStep> = {
@@ -102,7 +114,7 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
 
     case "TOPIC_SUBMITTED":
       if (state.step !== "TOPIC" || !isValidTopic(event.topic)) return state;
-      return { ...state, step: "DRAW_1", topic: event.topic.trim() };
+      return { ...state, step: "DRAW_1", topic: event.topic.trim(), seed: hashString(event.topic.trim()) };
 
     case "STROKE_ADDED": {
       if (!isDrawStep(state.step) || event.points.length === 0) return state;
@@ -113,7 +125,11 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
 
     case "DONE":
       if (!isDrawStep(state.step) || !canFinishDrawing(state)) return state;
-      return { ...state, step: THINK_AFTER_DRAW[state.step] };
+      return {
+        ...state,
+        step: THINK_AFTER_DRAW[state.step],
+        plan: planRound({ topic: state.topic, round: roundOf(state.step), strokes: roundStrokes(state), seed: state.seed }),
+      };
 
     case "THINK_DONE":
       if (!isThinkStep(state.step)) return state;
@@ -126,6 +142,8 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
         step: NEXT_AFTER_ANIMATE[state.step],
         storyLines: [...state.storyLines, ...event.lines],
         roundStart: state.strokes.length,
+        elements: [...state.elements, ...state.plan],
+        plan: [],
       };
 
     case "START_NEW_STORY":

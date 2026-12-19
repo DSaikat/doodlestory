@@ -1,0 +1,12 @@
+[
+  { "id": "follow_path", "label": "Follow the line" },
+  { "id": "bounce", "label": "Bounce" },
+  { "id": "float", "label": "Float" },
+  { "id": "fly_across", "label": "Fly across" },
+  { "id": "grow", "label": "Grow" },
+  { "id": "sway", "label": "Sway" },
+  { "id": "spin_slow", "label": "Spin slowly" },
+  { "id": "hop", "label": "Hop" },
+  { "id": "twinkle", "label": "Twinkle" },
+  { "id": "rise", "label": "Rise" }
+]

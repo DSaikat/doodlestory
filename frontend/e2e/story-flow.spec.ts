@@ -1,7 +1,22 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { messages } from "../src/content/messages";
 
 const CANVAS_POINT = { x: 300, y: 150 };
+
+/** Pixels that are clearly coloured (not paper or ink), counted on the whole canvas. */
+async function colouredPixels(canvas: Locator): Promise<number> {
+  return canvas.evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const data = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const max = Math.max(data[i], data[i + 1], data[i + 2]);
+      const min = Math.min(data[i], data[i + 1], data[i + 2]);
+      if (max - min > 60) count++;
+    }
+    return count;
+  });
+}
 
 /** Tap the canvas once, then press Done once the button is enabled. */
 async function drawAndFinish(page: Page) {
@@ -11,6 +26,7 @@ async function drawAndFinish(page: Page) {
 
 test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
   test.setTimeout(120_000);
+  const canvasOf = () => page.getByRole("img", { name: messages.canvas.label });
   const done = page.getByRole("button", { name: messages.controls.done });
 
   await page.goto("/");
@@ -43,6 +59,7 @@ test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
   await expect(page.getByText(messages.end)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(messages.placeholderStory[2][1])).toBeVisible();
   await expect(done).toHaveCount(0);
+  expect(await colouredPixels(canvasOf())).toBeGreaterThan(1000);
 
   await page.getByRole("button", { name: messages.controls.startNew }).click();
   await expect(page.getByText(messages.topic.welcome("Mia"))).toBeVisible();

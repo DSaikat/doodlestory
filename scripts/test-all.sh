@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "== Frontend build"
-(cd frontend && npm ci && npm run build)
+echo "== Frontend build (with test hooks for end-to-end)"
+(cd frontend && npm ci && NEXT_PUBLIC_TEST_HOOKS=1 npm run build)
 
 echo "== Backend: lint and tests (including safety cases)"
 (cd backend && uv run ruff check && uv run ruff format --check && uv run pytest)

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { useEffect, useMemo, useReducer } from "react";
 import { messages } from "../content/messages";
+import type { Colour, SceneBase } from "../lib/anim/scene";
 import { ANIMATE_MS, THINK_MS, placeholderLines } from "../lib/fakeEngine";
 import { helperFor } from "../lib/stepText";
 import {
@@ -11,6 +12,7 @@ import {
   roundBudget,
   roundOf,
   storyReducer,
+  type Step,
 } from "../lib/storyMachine";
 import { ActionBar } from "./ActionBar";
 import { EndPanel } from "./EndPanel";
@@ -36,19 +38,32 @@ export function StoryApp() {
     }
   }, [step]);
 
+  const animating = state.step.startsWith("ANIMATE");
+  const budget = roundBudget(state);
+  const scene = useMemo<SceneBase>(
+    () => ({
+      strokes: state.strokes,
+      drawInFrom: animating ? state.roundStart : state.strokes.length,
+      resting: state.elements,
+      moving: animating ? state.plan : [],
+      colour: colourFor(state.step),
+    }),
+    [state.strokes, state.roundStart, state.elements, state.plan, state.step, animating],
+  );
+
   if (state.step === "NAME") {
     return <NameStep onSubmit={(name) => dispatch({ type: "NAME_SUBMITTED", name })} />;
   }
 
   const helper = helperFor(state);
   const drawing = isDrawStep(state.step);
-  const budget = roundBudget(state);
 
   return (
     <>
       {state.topic && <p className="topic">{`${messages.topic.label}: ${state.topic}`}</p>}
       <StoryCanvas
-        strokes={state.strokes}
+        scene={scene}
+        animating={animating}
         locked={!drawing}
         strokesLeft={budget.strokesLeft}
         pointsLeft={budget.pointsLeft}
@@ -76,4 +91,11 @@ export function StoryApp() {
       <HelperMessage lines={helper.lines} waiting={helper.waiting} />
     </>
   );
+}
+
+/** Final round colours in over the animation; the finished picture stays coloured. */
+function colourFor(step: Step): Colour {
+  if (step === "ANIMATE_3") return "progressive";
+  if (step === "END") return "full";
+  return "none";
 }

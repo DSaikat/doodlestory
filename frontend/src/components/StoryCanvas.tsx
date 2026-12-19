@@ -1,10 +1,14 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { messages } from "../content/messages";
-import { drawScene } from "../lib/strokes/render";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, type Point, type Stroke } from "../lib/strokes/types";
+import { renderFrame } from "../lib/anim/renderer";
+import type { SceneBase } from "../lib/anim/scene";
+import { ROUND_MS } from "../lib/anim/timeline";
+import { installTestHooks } from "../lib/testHooks";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, type Point } from "../lib/strokes/types";
 
 type Props = {
-  strokes: Stroke[];
+  scene: SceneBase;
+  animating: boolean;
   locked: boolean;
   pointsLeft: number;
   strokesLeft: number;
@@ -13,39 +17,66 @@ type Props = {
 
 type LiveStroke = { points: Point[]; pointLimit: number };
 
-/** Drawing surface: pointer capture for mouse, touch and pen, drawn with Canvas 2D. */
-export function StoryCanvas({ strokes, locked, pointsLeft, strokesLeft, onStroke }: Props) {
+/** Drawing surface and animation clock. Strokes are captured with pointer capture. */
+export function StoryCanvas({ scene, animating, locked, pointsLeft, strokesLeft, onStroke }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const dprRef = useRef(1);
+  const sceneRef = useRef(scene);
   const liveRef = useRef<LiveStroke | null>(null);
-  const strokesRef = useRef<Stroke[]>(strokes);
+  const timeRef = useRef(ROUND_MS);
   const frameRef = useRef<number | null>(null);
+  const manualRef = useRef(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    dprRef.current = window.devicePixelRatio || 1;
-    canvas.width = CANVAS_WIDTH * dprRef.current;
-    canvas.height = CANVAS_HEIGHT * dprRef.current;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = CANVAS_WIDTH * dpr;
+    canvas.height = CANVAS_HEIGHT * dpr;
   }, []);
 
-  useEffect(() => {
-    strokesRef.current = strokes;
-    paint();
-  }, [strokes]);
-
-  /** Always paints the latest committed strokes, so a late frame never shows stale ones. */
-  function paint() {
+  /** Paints the latest scene. Reads the scene from a ref so late frames never show stale strokes. */
+  function paint(t: number) {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
-    drawScene(ctx, dprRef.current, strokesRef.current, liveRef.current?.points ?? null);
+    renderFrame({ ...sceneRef.current, live: liveRef.current?.points ?? null }, t, ctx);
   }
+
+  useEffect(() => {
+    sceneRef.current = scene;
+    manualRef.current = false;
+    if (!animating) {
+      timeRef.current = ROUND_MS;
+      paint(ROUND_MS);
+      return;
+    }
+    const start = performance.now();
+    let id = 0;
+    const tick = (now: number) => {
+      if (manualRef.current) return;
+      const t = Math.min(ROUND_MS, now - start);
+      timeRef.current = t;
+      paint(t);
+      if (t < ROUND_MS) id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [animating, scene]);
+
+  useEffect(() => {
+    installTestHooks({
+      seek: (ms) => {
+        manualRef.current = true;
+        timeRef.current = ms;
+        paint(ms);
+      },
+    });
+  });
 
   function schedulePaint() {
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
-      paint();
+      paint(timeRef.current);
     });
   }
 
@@ -76,7 +107,7 @@ export function StoryCanvas({ strokes, locked, pointsLeft, strokesLeft, onStroke
     if (!live) return;
     liveRef.current = null;
     onStroke(live.points);
-    paint();
+    paint(timeRef.current);
   }
 
   return (

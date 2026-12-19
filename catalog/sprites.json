@@ -1,0 +1,14 @@
+[
+  { "id": "sun", "label": "Sun", "tags": ["sun", "sunny", "day", "summer", "hot", "warm"], "allowed_motions": ["twinkle", "spin_slow", "float"], "default_size": 0.22, "palette": ["#FFC83D", "#F59E0B"], "fill_style": "solid" },
+  { "id": "cloud", "label": "Cloud", "tags": ["cloud", "clouds", "rain", "weather", "sky"], "allowed_motions": ["float", "fly_across", "rise"], "default_size": 0.2, "palette": ["#FFFFFF", "#BFE3F8"], "fill_style": "hachure" },
+  { "id": "tree", "label": "Tree", "tags": ["tree", "trees", "forest", "wood", "park", "garden", "apple"], "allowed_motions": ["sway", "grow"], "default_size": 0.42, "palette": ["#3FAE6A", "#8A5A2B"], "fill_style": "hachure" },
+  { "id": "flower", "label": "Flower", "tags": ["flower", "flowers", "garden", "spring", "bloom", "park"], "allowed_motions": ["sway", "grow", "bounce"], "default_size": 0.24, "palette": ["#FF8FB1", "#FFC83D"], "fill_style": "solid" },
+  { "id": "bird", "label": "Bird", "tags": ["bird", "birds", "fly", "flying", "nest", "sky"], "allowed_motions": ["follow_path", "fly_across", "bounce"], "default_size": 0.16, "palette": ["#3AA0E8", "#FFC83D"], "fill_style": "solid" },
+  { "id": "fish", "label": "Fish", "tags": ["fish", "sea", "ocean", "water", "river", "pond", "swim"], "allowed_motions": ["follow_path", "sway", "bounce"], "default_size": 0.18, "palette": ["#FF8A3D", "#FFC83D"], "fill_style": "solid" },
+  { "id": "butterfly", "label": "Butterfly", "tags": ["butterfly", "butterflies", "garden", "flutter", "insect"], "allowed_motions": ["float", "twinkle", "sway"], "default_size": 0.18, "palette": ["#A77BEA", "#FF8FB1"], "fill_style": "solid" },
+  { "id": "house", "label": "House", "tags": ["house", "home", "village", "town", "cottage"], "allowed_motions": ["grow", "rise"], "default_size": 0.36, "palette": ["#E8735A", "#8A5A2B"], "fill_style": "hachure" },
+  { "id": "boat", "label": "Boat", "tags": ["boat", "boats", "sea", "ocean", "sail", "river", "water"], "allowed_motions": ["follow_path", "bounce", "sway"], "default_size": 0.3, "palette": ["#3AA0E8", "#FFFFFF"], "fill_style": "solid" },
+  { "id": "car", "label": "Car", "tags": ["car", "cars", "road", "drive", "race", "racing", "truck"], "allowed_motions": ["follow_path", "fly_across", "hop"], "default_size": 0.26, "palette": ["#E8735A", "#3AA0E8"], "fill_style": "solid" },
+  { "id": "star", "label": "Star", "tags": ["star", "stars", "night", "space", "sky", "twinkle"], "allowed_motions": ["twinkle", "spin_slow", "float"], "default_size": 0.16, "palette": ["#FFC83D", "#F59E0B"], "fill_style": "solid" },
+  { "id": "balloon", "label": "Balloon", "tags": ["balloon", "balloons", "party", "birthday", "fly", "sky"], "allowed_motions": ["float", "bounce", "rise"], "default_size": 0.26, "palette": ["#E8735A", "#3FAE6A", "#3AA0E8"], "fill_style": "solid" }
+]

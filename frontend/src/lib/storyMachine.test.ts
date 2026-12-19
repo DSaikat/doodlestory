@@ -166,3 +166,42 @@ describe("storyReducer: per-round limits", () => {
     expect(roundBudget(after)).toEqual({ strokesLeft: 10, pointsLeft: 2000 });
   });
 });
+
+describe("storyReducer: sprites and animation plan", () => {
+  it("sets the seed from the topic", () => {
+    expect(toDrawOne.seed).not.toBe(0);
+    expect(toDrawOne.seed).toBe(run([
+      { type: "NAME_SUBMITTED", name: "Kim" },
+      { type: "TOPIC_SUBMITTED", topic: "a brave little turtle" },
+    ]).seed);
+  });
+
+  it("plans this round's sprites at Done", () => {
+    const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
+    expect(thinking.plan.length).toBeGreaterThan(0);
+    expect(thinking.elements).toEqual([]);
+  });
+
+  it("commits the plan to the resting sprites when the animation ends", () => {
+    const thinking = run([{ type: "STROKE_ADDED", points: tap }, { type: "DONE" }], toDrawOne);
+    const planned = thinking.plan;
+    const after = storyReducer(storyReducer(thinking, { type: "THINK_DONE" }), {
+      type: "ANIMATE_DONE",
+      lines: ["x"],
+    });
+    expect(after.elements).toEqual(planned);
+    expect(after.plan).toEqual([]);
+  });
+
+  it("keeps earlier sprites on the canvas in later rounds", () => {
+    const next = finishRound(toDrawOne, ["one"]);
+    const second = run([{ type: "STROKE_ADDED", points: line }, { type: "DONE" }], next);
+    expect(second.elements.length).toBeGreaterThan(0);
+    expect(second.plan.length).toBeGreaterThan(0);
+  });
+
+  it("clears the sprites when a new story starts", () => {
+    const finished = finishRound(finishRound(finishRound(toDrawOne, ["a"]), ["b"]), ["c"]);
+    expect(storyReducer(finished, { type: "START_NEW_STORY" }).elements).toEqual([]);
+  });
+});
