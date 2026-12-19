@@ -1,0 +1,20 @@
+# Build the Docker image and start Doodle Tales on http://localhost:8000.
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..")
+
+docker build -t doodle-tales .
+docker rm -f doodle-tales 2>$null | Out-Null
+docker run -d --name doodle-tales -p 8000:8000 doodle-tales | Out-Null
+
+for ($i = 0; $i -lt 30; $i++) {
+    try {
+        Invoke-RestMethod http://localhost:8000/api/health | Out-Null
+        Write-Host "Doodle Tales is running at http://localhost:8000"
+        exit 0
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+Write-Error "Doodle Tales did not become healthy."
+docker logs doodle-tales
+exit 1

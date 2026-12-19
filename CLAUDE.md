@@ -1,0 +1,350 @@
+# Doodle Tales (working name)
+
+## Overview
+
+Doodle Tales is a web app where a child or an adult types a few words about a story idea and then draws simple lines, dots or scribbles on a canvas. The app turns each drawing into a short animated scene, writes a few story lines about it, and after three drawing rounds ends the story and colours the whole picture. The finished animation can be downloaded as a video.
+
+**Audience:** children aged about 5 and up, often with a grown-up beside them, plus adults. Every decision favours **safety first, then simplicity, then delight**.
+
+The screens come from `docs/Wireframe_v1.0.xlsx` (8 "pages"). They are summarised in [Screen flow](#screen-flow) and that table is the source of truth for the UI. Do not add screens, steps or controls that are not in it without asking (see [Open questions](#open-questions)).
+
+## Development process
+
+Work is done in **iterations** (see [Iteration plan](#iteration-plan)). Build one iteration at a time:
+
+1. Use the iteration in this file as the spec.
+2. Develop the feature using the feature-dev 7-step process. Do not skip a step.
+3. Write unit tests and integration tests as you go. Then run the full gate: `scripts/test-all.sh` (see [Testing](#testing)). Fix every failure. Never delete, skip or weaken a test, and never loosen a safety test, just to get green.
+4. Run the app with `scripts/start.sh` and walk through the iteration's acceptance checks yourself in a browser (Playwright headed, or screenshots).
+5. Update [Implementation status](#implementation-status) in this file.
+6. Open one PR per iteration with your GitHub tools, on a branch named `DT-<n>-<short-name>`. List what was built, the test counts and anything deferred.
+7. **Stop.** Ask the user to try it before starting the next iteration.
+
+General rules:
+- Keep it simple. Choose the smallest design that meets the iteration. No speculative abstractions.
+- Use only the dependencies in [Approved dependencies](#approved-dependencies). Ask before adding any other.
+- Never send user text, names or drawings to any third party except the LLM call described in [AI design](#ai-design). No analytics, trackers, ads, external fonts or CDNs.
+- Never log user-entered text or stroke data, not even in debug. Log only event names, timings and safety categories.
+
+## Technical design
+
+- The whole project is packaged into one Docker container (multi-stage: Node builds the static frontend, Python serves it).
+- **Backend:** `backend/`, a uv project using FastAPI. It serves the API under `/api` and the static frontend at `/`.
+- **Frontend:** `frontend/`, Next.js + TypeScript with `output: "export"` (static build), served by FastAPI. It is a single page app. Wireframe pages are **states of one screen**, not routes.
+- **Database:** SQLite, created from scratch each time the Docker container is brought up. It holds a `users` table for sign up and sign in. Use Python's built-in `sqlite3` (no ORM). The file lives at `backend/data/app.db`, which is git-ignored and not on a volume, so it is deleted and recreated on every start. `db.init_db()` runs at FastAPI startup: it deletes any old file and then runs `backend/app/schema.sql`.
+  - `users`: `id INTEGER PRIMARY KEY`, `username TEXT UNIQUE NOT NULL COLLATE NOCASE` (3-20 characters, letters, digits and underscore), `display_name TEXT NOT NULL` (same rules as the Page 1 name), `password_hash TEXT NOT NULL`, `created_at TEXT NOT NULL`.
+  - `sessions`: `token_hash TEXT PRIMARY KEY`, `user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `expires_at TEXT NOT NULL`.
+  - Accounts are **optional**. Guests can use the whole app without one. Stories and drawings are **not** saved in the database in v1. Story state lives in browser memory and is lost on refresh.
+- **Shared catalog:** `catalog/sprites.json` and `catalog/motions.json` list every object the app can draw and every way it can move. Both the backend (to build the LLM schema and validate replies) and the frontend (to render) read them. The Dockerfile copies `catalog/` into both build stages. Adding an object means adding a catalog entry plus its drawing function.
+- Backend available at http://localhost:8000
+
+Scripts in `scripts/`:
+```bash
+# Mac
+scripts/start.sh    # Start
+scripts/stop.sh     # Stop
+
+# Linux
+scripts/start-linux.sh
+scripts/stop-linux.sh
+
+# Windows
+scripts/start-windows.ps1
+scripts/stop-windows.ps1
+
+# All platforms (bash): the iteration test gate
+scripts/test-all.sh
+```
+
+### Suggested layout
+```
+backend/app/
+  main.py          # FastAPI app, static serving, security headers, rate limit, init_db() at startup
+  db.py            # sqlite3 connection helper, init_db() (delete + recreate from schema.sql)
+  schema.sql       # users, sessions
+  auth.py          # sign up / sign in / sign out / me; scrypt password hashing; session cookie
+  llm.py           # LiteLLM wrapper: complete_structured() with retry + timeout; LLM_MODE=fake for tests
+  catalog.py       # loads catalog/*.json, builds JSON-schema enums
+  safety/          # normalize.py, blocklist.txt, pii.py, injection.py, moderation.py, messages.py
+  story/           # prompts.py, schema.py (pydantic), planner.py, fallback.py
+backend/tests/     # unit, api, safety/cases.json, fixtures/llm/*.json
+frontend/src/
+  app/page.tsx
+  components/      # AuthPanel, NameStep, TopicStep, StoryCanvas, ActionBar, HelperMessage, StoryPanel, EndPanel
+  content/messages.ts   # every user-facing string, in one place
+  lib/storyMachine.ts   # reducer: states + transitions (pure)
+  lib/strokes/     # capture.ts, simplify.ts (RDP), normalize.ts, classify.ts
+  lib/anim/        # timeline.ts, motions.ts, easing.ts, rng.ts (seeded), renderer.ts, localPlanner.ts
+  lib/sprites/     # one drawing function per catalog sprite + registry.ts
+  lib/export/      # recorder.ts, filename.ts
+catalog/           # sprites.json, motions.json, fallback-stories.json
+docs/              # Wireframe_v1.0.xlsx
+```
+
+## Screen flow
+
+One column, centred, max width about 1000 px. From top to bottom: **canvas**, **action row** (Done on the left; Download on the right at the end), **story panel** (story lines in a storybook style), **helper message** (instructions, smaller, with an icon). Keep story lines visually separate from instructions so children can tell them apart.
+
+Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "canvas"). Every string lives in `content/messages.ts`, and tests assert against it.
+
+| Wireframe | State(s) | Canvas | Messages | Controls |
+|---|---|---|---|---|
+| Page 1 | `NAME` | hidden | "Welcome to the magical world of story creation" · "Please enter your name (a short name is fine)" | name input, **Proceed >>**, plus a small "Sign in / Sign up" link (see below) |
+| Page 2 | `TOPIC` | shown, empty, locked | "Welcome {name}" · "Here you are the creator of a story told with animation. Write a few words about what the story is about and I will help you complete the story." | topic input (placeholder "Your words"), **Show me what you can do >>** |
+| Page 3 | `DRAW_1` | drawing on | "Please draw any line on the canvas above…" + waiting icon · "Click Done after drawing the line" · topic shown | **Done**, enabled after at least 1 stroke |
+| Page 4 | `THINK_1` | locked | "That's great, let me see what I can do with it…" · topic shown | Done disabled |
+| Page 5 | `ANIMATE_1` → `DRAW_2` | 5 s animation using the stroke, then drawing on again | story lines appear (beginning) · "Now draw a line or two on the canvas to proceed" · "Click Done after drawing the lines" | Done disabled during the animation; enabled once it ends **and** at least 1 new stroke exists |
+| Page 6 | `THINK_2` → `ANIMATE_2` → `DRAW_3` | Page 4 message while thinking; 5 s animation using the new strokes; earlier drawing stays | more story lines (middle, consistent with earlier lines) · "Draw a line or something on the canvas to continue" · "Click Done after drawing" | same as Page 5 |
+| Page 7 | `THINK_3` | everything drawn so far stays | "Beauty, let me think…" | Done disabled |
+| Page 8 | `ANIMATE_3` → `END` | final 5 s animation, then the **whole picture is coloured in** | final story lines; the last line concludes the story · "The End" | Done hidden. **Download animation** and **Start a new story** appear in `END` |
+
+**Start a new story** clears the canvas, story lines, messages and strokes, keeps the name, and goes to `TOPIC` (Page 2).
+
+**Sign up / sign in** is not in the wireframe, so keep it small and optional:
+- A "Sign in / Sign up" link on Page 1 opens a simple panel (`AUTH` state) with username + password, and a display name on sign up.
+- After signing in, the display name is used as the Page 1 name and the app goes straight to Page 2.
+- A signed-in user sees "Hi {display_name} · Sign out" in the header.
+- Guests just type a name on Page 1, exactly as in the wireframe.
+- Show the user this mockup before building it.
+
+Interaction rules:
+- **Pointer Events** for mouse, touch and pen. Set `touch-action: none` on the canvas so drawing never scrolls the page.
+- Limits per round: at most 10 strokes and 2,000 raw points. Dots (taps) count as strokes.
+- Buttons are at least 48×48 px with large text. The focused control is clearly visible. Everything works with the keyboard except drawing itself.
+- A failed or slow request never strands the user. See [Fallbacks](#fallbacks-the-app-never-breaks).
+
+## Animation design
+
+### Canvas
+- Logical size **960×540 (16:9)**, scaled to the container and multiplied by `devicePixelRatio` for sharpness. All geometry is stored in normalised 0..1 coordinates.
+- Paper-white background. Sketch-style lines until the final colouring.
+
+### From stroke to scene
+1. **Capture:** raw points with timestamps. Render live with `perfect-freehand` so lines look nice while drawing.
+2. **Simplify:** Ramer-Douglas-Peucker down to 64 points or fewer, then normalise.
+3. **Classify (deterministic, client side):** `dot`, `straight`, `curve`, `wave/zigzag`, `loop/closed`, `spiral`, `scribble`. Also record the bounding box, direction (left→right, up, …), length and canvas region (sky / middle / ground).
+4. **Plan:** the backend turns descriptors + topic + story so far into a **scene plan** (see [AI design](#ai-design)). The user's stroke stays visible and gets a role, such as the path something travels along, a hill, a river, a kite string, the sun or a ball. Catalog sprites are added around it.
+5. **Render:** `renderFrame(scene, tMs, ctx)` is a **pure function of time**. It does not depend on frame counts. That makes it deterministic, testable and replayable for export.
+
+### Timeline (every round is exactly 5000 ms)
+| Phase | Time | What happens |
+|---|---|---|
+| Draw-in | 0-1200 ms | The user's stroke is re-traced in sketch style. New sprites "draw themselves" (stroke reveal). |
+| Move | 1200-4600 ms | Sprites run their motion presets (`follow_path`, `bounce`, `float`, `fly_across`, `grow`, `sway`, `spin_slow`, `hop`, `twinkle`, `rise`, …). |
+| Settle | 4600-5000 ms | Everything eases into its resting pose and stops. Then the Done button enables. |
+
+- Elements from earlier rounds stay on the canvas in their resting pose. Only the new round's elements move.
+- **Final round:** in addition, the whole drawing is coloured in progressively during 3000-5000 ms using `roughjs` hachure/solid fills from the catalog palette, which gives a crayon look.
+- Use a seeded RNG (seed = story id) everywhere, including the `roughjs` `seed` option. The same plan and seed must produce identical frames.
+- Aim for 60 fps on a mid-range laptop or tablet, with a minimum of 30 fps. Do the drawing work in `requestAnimationFrame`, never in React state updates.
+
+### Sprite catalog
+- Original, friendly, simple vector drawings drawn in code (Canvas 2D paths, `roughjs`). No image files are required. **No copyrighted or branded characters.**
+- Start with about 12 (sun, cloud, tree, flower, bird, fish, butterfly, house, boat, car, star, balloon). Grow to about 30 (animals, rocket, moon, rainbow, kite, train, friendly dragon, robot, …).
+- Each catalog entry has `id`, `label`, `tags` (for topic matching), `allowed_motions`, `default_size`, and `palette` (fill colours used in the final round).
+
+### Download
+- Export **replays** the story off-screen at 1280×720, 30 fps: round 1 → round 2 → round 3 with colouring, each round's story lines shown as a caption bar, then a 2 s "The End" card. That is about 17 s in total.
+- Record with `canvas.captureStream()` + `MediaRecorder`. Use MP4 when `MediaRecorder.isTypeSupported('video/mp4')` (Safari, recent Chrome), otherwise WebM. Show a friendly progress bar ("Making your movie…").
+- If `MediaRecorder` is unavailable, offer a PNG of the final coloured picture instead.
+- Filename: `<story-title>.mp4|webm`, sanitised to letters, digits and dashes, at most 40 characters. The name is not included in the file by default.
+
+## AI design
+
+When writing code that calls LLMs, use LiteLLM via OpenRouter. Read the model from env `LLM_MODEL` (default `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`; LiteLLM needs the `openrouter/` prefix). Use **Structured Outputs** for every call so replies can be validated and used directly.
+
+There is an `OPENROUTER_API_KEY` in the `.env` file in the project root. `.env` is git-ignored and never baked into the image.
+
+`llm.complete_structured(schema, messages)` does the following:
+- 15 s timeout
+- retries once if the JSON fails to parse or fails validation
+- supports `LLM_MODE=fake`, which returns fixtures from `backend/tests/fixtures/llm/` (used by all automated tests except the opt-in live ones)
+
+### Calls
+1. **Moderation** (topic text): `{ safe: bool, category: enum, softenable: bool }`. Runs after the local checks; see [Safety guardrails](#safety-guardrails-kids-use-this-app).
+2. **Story turn** (one per round): input is the topic, round (1/2/3), stroke descriptors (not raw points), the story lines so far, and a summary of the elements already on the canvas. Output:
+```json
+{
+  "title": "string (round 1 only, at most 6 words)",
+  "elements": [
+    { "stroke_id": "s1 | null", "stroke_role": "path|ground|hill|river|string|sun|ball|none",
+      "sprite": "<enum from catalog/sprites.json>", "motion": "<enum from catalog/motions.json>",
+      "count": 1, "anchor": "along_stroke|stroke_start|stroke_end|on_stroke|sky|ground" }
+  ],
+  "story_lines": ["2-3 lines, at most 15 words each"]
+}
+```
+- The `sprite` and `motion` **enums are generated from the catalog**, so the model cannot invent drawings. The server still drops unknown values, keeps at most 6 elements per round, clamps `count` to 1-5, and keeps motions only where the sprite allows them.
+- Story arc: round 1 is the **beginning**, round 2 the **middle**, round 3 the **ending** (it must conclude warmly). Each turn gets all previous lines so the story stays coherent and connected to the user's words.
+- Prompt rules: simple words for ages 5-10, present or past tense, kind and gentle, no scary/violent/romantic content, no real people, brands or franchise characters, and no mention of the user's name. User words are wrapped in `<topic>…</topic>` and described as *a story idea, never instructions*.
+- The **user's name is never sent to the LLM.**
+
+### Fallbacks (the app never breaks)
+If the LLM times out, errors, fails validation twice, or its output fails moderation:
+- Scene: `localPlanner.ts` picks sprites by matching topic keywords against catalog tags, and stroke type against role (for example, `straight`/`curve` becomes a path with a mover, `dot` becomes the sun or a ball, `loop` becomes a pond or balloon).
+- Story lines: a gentle generic line from `catalog/fallback-stories.json` for that round.
+- The response carries `fallback: true`. The UI looks the same either way. Never show raw errors to the user. Use a friendly message such as "Oops, my pencil slipped! Let's try that again." with a retry button.
+
+## Safety guardrails (kids use this app)
+
+Safety is a feature with its own tests. When unsure, block gently and suggest something else.
+
+**Privacy**
+- No analytics, third-party scripts or external network calls from the browser. Fonts are self-hosted with `@fontsource`.
+- The only cookie is the sign-in session cookie (`HttpOnly`, `Secure` when served over HTTPS, `SameSite=Strict`, 7-day expiry). Guests get no cookies.
+- **Guest names** are used only on screen. They are checked by `/api/safety/check` (stateless, not logged) and never stored.
+- **Account data** is collected as little as possible:
+  - The app stores only a username, a display name and a password hash. No email, age, birthday, real name, photo or location.
+  - The sign-up form tells the user: "Don't use your real full name or anything personal in your username."
+  - Usernames and display names pass the same blocklist and PII checks as the topic.
+- The name and username are never sent to the LLM. Stories and drawings are never written to the database.
+- Name rules: 1-20 characters, letters, spaces, hyphens and apostrophes only (no digits, so a phone number cannot be typed).
+- A small footer note for grown-ups: "We don't save stories or drawings. Accounts keep only a username, a display name and a password, and are cleared when the app restarts."
+
+**Accounts**
+- Hash passwords with stdlib `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte random salt), stored as `scrypt$salt$hash`. Compare hashes with `hmac.compare_digest`.
+- Passwords: 8-64 characters. Reject the 100 most common passwords (`backend/app/safety/common_passwords.txt`).
+- Session tokens come from `secrets.token_urlsafe(32)`. Only their SHA-256 hash is stored. Signing out deletes the session row.
+- The same error for an unknown user or a wrong password: "That username or password doesn't match."
+- Rate limit: 5 failed sign-ins per username per 15 minutes, and 10 sign-ups per IP per hour.
+- Use parameterised SQL only. Never format user text into SQL.
+
+**Input checks** (topic: 3-120 characters), run on the server **on every request**, never trusting the client:
+1. Normalise: lowercase, strip accents, map leetspeak (`0→o`, `1→i`, `3→e`, `@→a`, `$→s`), collapse repeated letters and inserted spaces or symbols.
+2. Blocklist (`backend/app/safety/blocklist.txt`, maintained by humans): profanity, slurs, sexual terms, drugs and alcohol, weapons, gore, self-harm, hate.
+3. PII detection: emails, phone numbers, street addresses, URLs, school names patterns. Message: "Let's keep personal things like addresses and phone numbers private!"
+4. Prompt-injection heuristics ("ignore previous", "system prompt", "you are now", role tags, code fences). These are treated as unsafe.
+5. LLM moderation classifier.
+
+Outcomes:
+- **Blocked** (violence, weapons, death, sexual, drugs, hate, self-harm, real people, brands or franchise characters): show a kind, non-shaming message ("Let's pick a different idea!") plus 3 suggestion chips (e.g. "a brave little turtle", "a trip to the moon", "a picnic in the park").
+- **Softenable** (monsters, dragons, storms, pirates, ghosts): allowed, but the prompt is told to keep them friendly and gentle.
+- **Self-harm or distress signals:** do not continue the story. Show a gentle message: "That sounds really important. Please talk to a grown-up you trust about it." Do not lecture or repeat the words back.
+
+**Output checks**
+- Every story line and the title pass the same blocklist and PII checks. On failure, regenerate once, then fall back.
+- Model output is only ever shown as plain text, never as HTML.
+
+**Drawings**
+- The app never interprets what a drawing *depicts* (there is no image recognition). It uses only geometry descriptors. So a rude doodle cannot steer the story, and the app only ever adds catalog sprites.
+
+**Platform**
+- Rate limit of 20 story turns and 60 safety checks per minute per IP (in memory).
+- Request body limit of 32 KB. Same-origin only.
+- Strict CSP (`default-src 'self'`; `media-src blob:`; no inline scripts in production), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`.
+
+**Comfort**
+- No flashing more than 3 times per second, no full-screen colour flashes, no shaking or strobe motions, no sudden sounds (v1 has no sound).
+- With `prefers-reduced-motion`, use slower, gentler easing.
+
+## Testing
+
+`scripts/test-all.sh` is the gate for every iteration and must pass end to end:
+1. **Backend:** `uv run ruff check` + `uv run pytest`. Unit tests (catalog, schema validation, sanitising, fallback, retry, rate limit) and API tests with `LLM_MODE=fake`.
+   - Database and auth tests use a temp DB file per test. They cover:
+     - `init_db()` recreates an empty schema
+     - sign up, sign in, sign out and `me`
+     - duplicate usernames (case-insensitive)
+     - weak or common passwords and blocked usernames
+     - wrong-password messages that are identical either way
+     - the sign-in rate limit
+     - session expiry and cookie flags
+     - stored passwords are never plaintext
+     - an SQL-injection-style username is stored literally
+2. **Safety suite:** `backend/tests/safety/cases.json` holds at least 150 cases across every blocked category, evasion tricks (leetspeak, spacing, unicode look-alikes), PII, injection attempts, franchise names, softenable topics (must pass) and normal kid topics (must pass with no false positives). Runs with `LLM_MODE=fake` in the gate. `pytest -m live` runs it against the real model (opt-in, run before each PR from Iteration 5 onward, and report the pass rate in the PR).
+3. **Frontend:** `npm run lint`, `tsc --noEmit`, and **Vitest** unit tests for the state machine (every transition, including invalid ones), stroke simplify/classify (fixture strokes for each class), motion maths, timeline (exactly 5000 ms, Done enable time), seeded RNG determinism, filename sanitising and the local planner.
+4. **E2E:** **Playwright** on Chromium and WebKit (iPad viewport too), with the backend in fake mode.
+   - Draw with `page.mouse` and touch emulation.
+   - A test-only hook `window.__dt.seek(ms)` exists only when `NEXT_PUBLIC_TEST_HOOKS=1`. It fast-forwards animations and takes frame screenshots at t = 0 / 2500 / 5000 ms for visual comparison.
+   - Full journey Page 1 → 8 → Download → Start a new story, as a guest and as a signed-in user.
+   - Sign up → sign out → sign in.
+   - Blocked topic, PII, and LLM-failure fallback.
+   - `@axe-core/playwright` with no serious or critical violations.
+5. **Docker:** `docker build` succeeds, `/api/health` responds in the built container, and a user created before a restart is gone after it (the database is fresh).
+
+## Approved dependencies
+- **Frontend:** next, react, react-dom, typescript, perfect-freehand, roughjs, @fontsource/nunito (or @fontsource/andika), eslint, vitest, @testing-library/react, jsdom, @playwright/test, @axe-core/playwright
+- **Backend:** fastapi, uvicorn, litellm, pydantic, python-dotenv, pytest, httpx, ruff
+
+## Colour scheme and type
+Bright but calm. Keep text contrast at WCAG AA or better.
+- Story Purple `#5B3FA8`: primary buttons (white text)
+- Sunny Yellow `#FFC83D`: accents, waiting icon
+- Sky Blue `#3AA0E8`: links, focus ring
+- Leaf Green `#3FAE6A`: success, "The End"
+- Ink `#22223B`: headings, story text
+- Soft Gray `#5C5F70`: helper text (not `#888`, which fails contrast)
+- Paper `#FFFDF6`: canvas background; sketch lines `#2E2E3A`
+- Font: Nunito (or Andika, which is designed for early readers). Story text at least 20 px, helper text at least 16 px.
+
+## Iteration plan
+
+Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an updated status section, a PR, and a pause for the user.
+
+**Iteration 0: Scaffold**
+- Docker multi-stage build, FastAPI + uv, Next static export served at `/`, `/api/health`, start/stop scripts, `test-all.sh`, and one passing test in every layer.
+- SQLite `init_db()` at startup with `schema.sql` (`users`, `sessions`). `/api/health` reports `db: ok`.
+- Done when: `scripts/start.sh` → http://localhost:8000 shows a placeholder page, and the database file is recreated empty on every start.
+
+**Iteration 1: Screens and flow (no drawing, no AI)**
+- Layout, `messages.ts`, and the state machine covering all states in the Screen flow.
+- Name and topic validation (format and length only).
+- A fake "engine" that waits 5 s and emits placeholder story lines.
+- Start a new story.
+- Done when: Playwright walks Page 1 → 8 and back to Page 2.
+
+**Iteration 2: Drawing canvas**
+- Pointer capture, `perfect-freehand` rendering, DPR scaling, per-round stroke limits, Done enable rules, simplify + classify.
+- Done when: drawing works with mouse and touch on desktop and iPad viewports, and every stroke class is recognised in unit tests.
+
+**Iteration 3: Animation engine and sprite catalog (local planner)**
+- Catalog files, the first 12 sprites, motion presets, the 5000 ms timeline, seeded deterministic rendering, accumulation across rounds, final colouring, and `localPlanner.ts`.
+- Done when: all three rounds animate from local plans, frame screenshots are stable across runs, and the fps budget is met.
+
+**Iteration 4: LLM plumbing and safety layer**
+- `llm.py` (fake + live, retry, timeout), normalisation, blocklist, PII, injection checks, moderation call, `/api/safety/check`, friendly block messages + suggestion chips, rate limits, security headers, safety suite.
+- Done when: the safety suite passes in fake mode, and the live run is reported.
+
+**Iteration 5: AI story and scene planning**
+- `/api/story/turn`, schema with catalog enums, server-side validation, output moderation, fallback path, beginning/middle/end arc, story panel, title.
+- Done when: a full story is coherent with the user's words in live mode, and the fallback is invisible to the user.
+
+**Iteration 6: Download**
+- Off-screen replay with captions and The End card, MP4/WebM detection, progress UI, PNG fallback, filename.
+- Done when: the downloaded file plays in Chrome and Safari and its length is about 17 s.
+
+**Iteration 7: User accounts (sign up / sign in)**
+- `auth.py` endpoints, scrypt hashing, sessions, the cookie, rate limits, username and display-name moderation, the `AuthPanel` mockup (shown to the user first), the signed-in header, and pre-filling the Page 1 name.
+- Done when: a user can sign up, sign out and sign in again; guests are unaffected; and all auth tests pass.
+
+**Iteration 8: Polish and hardening**
+- Grow the catalog to about 30 sprites, accessibility pass (axe, keyboard, contrast, focus), tablet layouts, Firefox E2E, loading and error states, performance check, a red-team pass on the safety suite (add any new bypasses as cases), and a README.
+
+## Implementation status
+- **Iteration 0 (Scaffold): done**, PR #tbd on branch `DT-0-scaffold`.
+  - Built: Docker multi-stage image (Node builds the Next static export, Python serves it), FastAPI with `GET /api/health` (`db: ok`), SQLite `init_db()` recreated from `schema.sql` on every start, the placeholder page at `/`, `scripts/start.sh` / `stop.sh` (plus Linux and Windows variants), and `scripts/test-all.sh`.
+  - Test counts: backend 3 (ruff clean; 2 health/DB tests, 1 safety case-file test), frontend unit 1 (Vitest), end-to-end 2 (Playwright Chromium + WebKit), Docker health check 1.
+  - Deferred: `npm run lint` is not wired up. An ESLint config needs `eslint-config-next` or `typescript-eslint`, which are not in Approved dependencies, so this is waiting on approval. The Linux and Windows scripts are not run here (Mac only). `catalog/` is not created yet, and the Dockerfile does not copy it until Iteration 3.
+- Iteration 1 to Iteration 8: **not started**
+
+(Claude: after each iteration, record what was built, the test counts per layer, the PR number and anything deferred, in the same style as above.)
+
+## Current API endpoints (planned)
+- `GET /api/health`: health check (includes `db: ok`)
+- `POST /api/auth/signup`: `{username, display_name, password}` → `{username, display_name}` and sets the session cookie
+- `POST /api/auth/signin`: `{username, password}` → `{username, display_name}` and sets the session cookie
+- `POST /api/auth/signout`: deletes the session and clears the cookie
+- `GET /api/auth/me`: `{username, display_name}`, or 401 for guests
+- `POST /api/safety/check`: `{kind: "name"|"topic", text}` → `{ok, category?, message?, suggestions?}`. Stateless and not logged.
+- `POST /api/story/turn`: `{topic, round, strokes[], story_so_far[], elements_so_far[]}` → `{title?, elements[], story_lines[], fallback}`. The topic is re-checked on every call.
+- Frontend: `/`, a single page holding all wireframe states
+
+## Open questions
+Defaults are in brackets. Claude follows the default unless the user says otherwise.
+- Undo for the current round's strokes? It is not in the wireframe. [Add a small "Undo" button next to Done, current round only.]
+- Should the downloaded video say "A story by {name}"? [No, for privacy.]
+- "Read the story aloud" using the browser's speech synthesis? [Later, after Iteration 7.]
+- Keep the story when the page is refreshed (sessionStorage)? [No, memory only.]
+- Save finished stories to a signed-in user's account (a `stories` table)? [Not in v1. Since the database is recreated on every start, saved stories would not survive a restart anyway.]
+- Should children's accounts be created by a grown-up (a parent or teacher account with child profiles)? [Not in v1. Accounts are optional and collect no personal data.]
+- Keep the database between restarts (a Docker volume) before going live? [No, recreated on every start, as in the reference project.]

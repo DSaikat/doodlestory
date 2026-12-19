@@ -1,0 +1,27 @@
+[project]
+name = "doodle-tales-backend"
+version = "0.1.0"
+description = "Doodle Tales API server"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: calls the real LLM (opt-in)"]
+
+[tool.ruff]
+line-length = 100
