@@ -17,7 +17,7 @@ Work is done in **iterations** (see [Iteration plan](#iteration-plan)). Build on
 3. Write unit tests and integration tests as you go. Then run the full gate: `scripts/test-all.sh` (see [Testing](#testing)). Fix every failure. Never delete, skip or weaken a test, and never loosen a safety test, just to get green.
 4. Run the app with `scripts/start.sh` and walk through the iteration's acceptance checks yourself in a browser (Playwright headed, or screenshots).
 5. Update [Implementation status](#implementation-status) in this file.
-6. Open one PR per iteration with your GitHub tools, on a branch named `DT-<n>-<short-name>`. List what was built, the test counts and anything deferred.
+6. Work on a branch named `DT-<n>-<short-name>`. Summarise what was built, the test counts and anything deferred. Do not open PRs or merge: the user does that manually.
 7. **Stop.** Ask the user to try it before starting the next iteration.
 
 General rules:
@@ -321,7 +321,7 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
 - Grow the catalog to about 30 sprites, accessibility pass (axe, keyboard, contrast, focus), tablet layouts, Firefox E2E, loading and error states, performance check, a red-team pass on the safety suite (add any new bypasses as cases), and a README.
 
 ## Implementation status
-- **Iteration 0 (Scaffold): done**, PR #tbd on branch `DT-0-scaffold`.
+- **Iteration 0 (Scaffold): done**, on branch `DT-0-scaffold`.
   - Built: Docker multi-stage image (Node builds the Next static export, Python serves it), FastAPI with `GET /api/health` (`db: ok`), SQLite `init_db()` recreated from `schema.sql` on every start, the placeholder page at `/`, `scripts/start.sh` / `stop.sh` (plus Linux and Windows variants), and `scripts/test-all.sh`.
   - Test counts: backend 3 (ruff clean; 2 health/DB tests, 1 safety case-file test), frontend unit 1 (Vitest), end-to-end 2 (Playwright Chromium + WebKit), Docker health check 1.
   - Deferred: `npm run lint` is not wired up. An ESLint config needs `eslint-config-next` or `typescript-eslint`, which are not in Approved dependencies, so this is waiting on approval. The Linux and Windows scripts are not run here (Mac only). `catalog/` is not created yet, and the Dockerfile does not copy it until Iteration 3.
