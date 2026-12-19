@@ -94,6 +94,14 @@ test("walks Page 1 to Page 8 and back to Page 2", async ({ page }) => {
   await expect(page.getByText(FAKE_STORY_LINES[1]).first()).toBeVisible();
   await expect(done).toHaveCount(0);
   expect(await colouredPixels(canvasOf())).toBeGreaterThan(1000);
+  const topAndBottom = await canvasOf().evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const ctx = c.getContext("2d")!;
+    const top = ctx.getImageData(4, 4, 1, 1).data;
+    const bottom = ctx.getImageData(4, c.height - 5, 1, 1).data;
+    return [Array.from(top.slice(0, 3)), Array.from(bottom.slice(0, 3))];
+  });
+  expect(topAndBottom[0]).not.toEqual(topAndBottom[1]);
 
   await page.getByRole("button", { name: messages.controls.startNew }).click();
   await expect(page.getByText(messages.topic.welcome("Mia"))).toBeVisible();

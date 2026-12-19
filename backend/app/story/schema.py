@@ -56,10 +56,17 @@ class Drawing(Strict):
     size: float
 
 
+class Background(Strict):
+    """The picture's background, top to bottom, as 1 to 3 palette colours (a gradient if 2 or 3)."""
+
+    colours: list[Colour]
+
+
 class StoryTurn(Strict):
     title: str | None
     objects: list[Drawing]
     story_lines: list[str]
+    background: Background
 
 
 class BBox(Strict):
@@ -100,4 +107,5 @@ class StoryResponse(Strict):
     title: str | None
     objects: list[Drawing]
     story_lines: list[str]
+    background: Background
     fallback: bool

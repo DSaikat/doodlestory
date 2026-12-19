@@ -39,6 +39,8 @@ export type SceneBase = {
   /** This round's sprites, animated while the timeline plays. */
   moving: Placed[];
   colour: Colour;
+  /** The picture's background, top to bottom, as hex colours. */
+  background: string[];
 };
 
 export type Scene = SceneBase & {

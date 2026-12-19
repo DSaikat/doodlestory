@@ -75,27 +75,18 @@ function layersFor(sprite: SpriteDef, seed: number, size: number): Layers {
   return layers;
 }
 
-/** Crayon-style wash over the whole canvas, revealed by the colouring sweep. */
-function washDrawable(): Drawable {
-  if (!washCache) {
-    washCache = generator.rectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, {
-      stroke: "none",
-      fill: WASH,
-      fillStyle: "solid",
-      roughness: 0.5,
-      seed: 7,
-    });
-  }
-  return washCache;
-}
-
-/** Colours the whole canvas, left to right, `amount` of the way across. */
-function paintWash(ctx: CanvasRenderingContext2D, amount: number): void {
+/** Colours the whole canvas, left to right, in a gradient of the story's background colours. */
+function paintWash(ctx: CanvasRenderingContext2D, amount: number, colours: string[]): void {
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, CANVAS_WIDTH * amount, CANVAS_HEIGHT);
   ctx.clip();
-  roughFor(ctx.canvas).draw(washDrawable());
+  const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+  colours.forEach((colour, index) => {
+    gradient.addColorStop(colours.length === 1 ? 0 : index / (colours.length - 1), colour);
+  });
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   ctx.restore();
 }
 
@@ -112,17 +103,17 @@ function fillStroke(ctx: CanvasRenderingContext2D, points: Point[]): void {
   ctx.fill();
 }
 
-/** Draws the user's strokes. Strokes from `drawInFrom` on are traced in during the first 1200 ms. */
+/** Draws the user's strokes. Strokes from `drawInFrom` on fade out as the picture takes shape. */
 function paintStrokes(ctx: CanvasRenderingContext2D, scene: Scene, t: number): void {
   const drawIn = progress(t, 0, DRAW_IN_END_MS);
   ctx.fillStyle = INK;
   scene.strokes.forEach((stroke, index) => {
-    const count =
-      index >= scene.drawInFrom
-        ? Math.max(1, Math.ceil(stroke.points.length * drawIn))
-        : stroke.points.length;
+    const fading = index >= scene.drawInFrom;
+    ctx.globalAlpha = fading ? 1 - 0.85 * progress(t, 400, 2000) : 1;
+    const count = fading ? Math.max(1, Math.ceil(stroke.points.length * drawIn)) : stroke.points.length;
     fillStroke(ctx, stroke.points.slice(0, count));
   });
+  ctx.globalAlpha = 1;
   if (scene.live) fillStroke(ctx, scene.live);
 }
 
@@ -181,12 +172,23 @@ function customLayersFor(el: Placed, size: number): Layers {
 }
 
 /** Colour fill for a sprite: the colour sweeps left to right, `amount` of the way across. */
-function drawElement(ctx: CanvasRenderingContext2D, el: Placed, pose: Pose, colourAmount: number): void {
+function drawElement(
+  ctx: CanvasRenderingContext2D,
+  el: Placed,
+  pose: Pose,
+  colourAmount: number,
+  shapeAlphas?: number[],
+): void {
   if (pose.alpha <= 0) return;
   if (el.shapes) {
     const custom = customLayersFor(el, el.size * CANVAS_HEIGHT);
     const drawing = roughFor(ctx.canvas);
-    withPose(ctx, el, pose, () => custom.outline.forEach((d) => drawing.draw(d)));
+    withPose(ctx, el, pose, () =>
+      custom.outline.forEach((d, index) => {
+        ctx.globalAlpha = pose.alpha * (shapeAlphas?.[index] ?? 1);
+        drawing.draw(d);
+      }),
+    );
     return;
   }
   const sprite = spriteById(el.sprite ?? "");
@@ -211,6 +213,15 @@ function colourAt(scene: Scene, t: number): number {
 }
 
 /** Paints the whole canvas for time t (ms into the round). */
+/** Each shape of a drawn object appears in turn, from the start of the animation. */
+function revealAlphas(count: number, t: number): number[] {
+  return Array.from({ length: count }, (_, index) => {
+    const start = 100 + (index / count) * 900;
+    return progress(t, start, start + 300);
+  });
+}
+
+/** Paints the whole canvas for time t (ms into the round). */
 export function renderFrame(scene: Scene, t: number, ctx: CanvasRenderingContext2D): void {
   const dpr = ctx.canvas.width / CANVAS_WIDTH;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -218,8 +229,15 @@ export function renderFrame(scene: Scene, t: number, ctx: CanvasRenderingContext
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   const colour = colourAt(scene, t);
-  if (colour > 0) paintWash(ctx, colour);
+  if (colour > 0) paintWash(ctx, colour, scene.background);
   paintStrokes(ctx, scene, t);
   scene.resting.forEach((el) => drawElement(ctx, el, REST_POSE, colour));
-  scene.moving.forEach((el) => drawElement(ctx, el, movingPose(el, t), colour));
+  scene.moving.forEach((el) => {
+    if (el.shapes) {
+      const pose = { ...movingPose(el, t), alpha: 1 };
+      drawElement(ctx, el, pose, colour, revealAlphas(el.shapes.length, t));
+      return;
+    }
+    drawElement(ctx, el, movingPose(el, t), colour);
+  });
 }

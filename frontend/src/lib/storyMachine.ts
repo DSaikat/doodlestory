@@ -1,6 +1,7 @@
 /** Pure state machine for the whole story flow. Invalid events return the same state. */
 import { placedFromStory } from "./anim/fromStory";
 import { planRound } from "./anim/localPlanner";
+import { PALETTE } from "./palette";
 import type { Placed } from "./anim/scene";
 import { hashString } from "./anim/rng";
 import type { StoryResult } from "./story";
@@ -34,6 +35,8 @@ export type StoryState = {
   pendingLines: string[];
   /** The story title, from round 1. */
   title: string | null;
+  /** The picture's background colours (hex), from the latest story turn. */
+  background: string[];
 };
 
 export type StoryEvent =
@@ -57,6 +60,7 @@ export const initialState: StoryState = {
   plan: [],
   pendingLines: [],
   title: null,
+  background: [PALETTE.sky],
 };
 
 const THINK_AFTER_DRAW: Record<DrawStep, ThinkStep> = {
@@ -148,6 +152,7 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
         step: ANIMATE_AFTER_THINK[state.step],
         plan,
         pendingLines: story.story_lines,
+        background: story.background.colours.map((colour) => PALETTE[colour] ?? PALETTE.sky),
         title: round === 1 ? story.title : state.title,
       };
     }

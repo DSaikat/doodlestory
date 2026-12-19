@@ -26,6 +26,11 @@ Keep every part of an object in the object box. Put a new object near the child'
 objects already on the canvas. Give each object a short name. Use stroke_id to attach an object to one
 of the child's strokes, or null. Choose a motion from the allowed list.
 
+Choose the background: 1 to 3 palette names from the top of the picture to the bottom, matching the
+setting of this story (a sea story might be sky then sea, a forest story leaf then grass, a night story
+ink then berry, a desert story sun then sand). Two or three colours make a gradient, which is preferred
+when it fits. Never use ink alone.
+
 Give 2 or 3 story lines, each at most 15 words, that describe what is drawn in this turn. Give a title of
 at most 6 words in round 1 only, otherwise null. Reply only with the JSON."""
 

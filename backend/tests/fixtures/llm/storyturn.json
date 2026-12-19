@@ -26,6 +26,7 @@
       "size": 0.22
     }
   ],
+  "background": {"colours": ["sky", "sea"]},
   "story_lines": [
     "Once upon a time, a little boat set sail on the sea.",
     "The sun smiled, and the boat sailed on happily."

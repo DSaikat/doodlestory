@@ -1,5 +1,6 @@
 {
   "title": "A Little Adventure",
+  "background": ["sky", "sand"],
   "lines": [
     [
       "Once upon a time, a little friend set out on a new adventure.",

@@ -57,8 +57,9 @@ export function StoryApp() {
       resting: state.elements,
       moving: animating ? state.plan : [],
       colour: colourFor(state.step),
+      background: state.background,
     }),
-    [state.strokes, state.roundStart, state.elements, state.plan, state.step, animating],
+    [state.strokes, state.roundStart, state.elements, state.plan, state.step, animating, state.background],
   );
 
   if (state.step === "NAME") {

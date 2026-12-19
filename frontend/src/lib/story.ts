@@ -27,6 +27,7 @@ export type StoryResult = {
   title: string | null;
   objects: StoryDrawing[] | null;
   story_lines: string[];
+  background: { colours: string[] };
   fallback: boolean;
 };
 
@@ -50,6 +51,7 @@ export function stockStory(round: number): StoryResult {
     title: round === 1 ? fallbackJson.title : null,
     objects: null,
     story_lines: fallbackJson.lines[round - 1],
+    background: { colours: fallbackJson.background },
     fallback: true,
   };
 }

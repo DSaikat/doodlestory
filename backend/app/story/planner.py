@@ -7,7 +7,15 @@ from app.safety.checker import check_topic
 from app.safety.pii import has_personal_details
 from app.story.fallback import fallback_response
 from app.story.prompts import build_messages
-from app.story.schema import Drawing, Point2, Shape, StoryRequest, StoryResponse, StoryTurn
+from app.story.schema import (
+    Background,
+    Drawing,
+    Point2,
+    Shape,
+    StoryRequest,
+    StoryResponse,
+    StoryTurn,
+)
 
 MAX_OBJECTS = 6
 MIN_OBJECTS = 3
@@ -19,6 +27,7 @@ MAX_LINE_WORDS = 15
 MAX_TITLE_WORDS = 6
 MAX_LINES = 3
 MAX_NAME_LENGTH = 30
+MAX_BACKGROUND_COLOURS = 3
 ATTEMPTS = 2
 # Filler objects keep the canvas from looking empty. Spots are (x, y) on the canvas.
 FILLER_SPRITES = ["cloud", "tree", "flower", "sun"]
@@ -161,6 +170,7 @@ def normalize(turn: StoryTurn, request: StoryRequest) -> StoryResponse:
         title=turn.title if request.round == 1 else None,
         objects=objects,
         story_lines=turn.story_lines,
+        background=Background(colours=turn.background.colours[:MAX_BACKGROUND_COLOURS] or ["sky"]),
         fallback=False,
     )
 

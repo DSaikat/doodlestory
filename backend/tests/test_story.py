@@ -61,6 +61,7 @@ def _turn(objects=None, **overrides) -> StoryTurn:
         "title": "A Boat",
         "objects": objects if objects is not None else [_drawing()],
         "story_lines": ["A little boat sails on the sea."],
+        "background": {"colours": ["sky"]},
     }
     fields.update(overrides)
     return StoryTurn.model_validate(fields)
@@ -245,3 +246,15 @@ def test_the_route_is_rate_limited(client, monkeypatch):
 def test_a_bad_request_is_refused(client):
     response = client.post("/api/story/turn", json={"topic": "x", "round": 9})
     assert response.status_code == 422
+
+
+def test_background_colours_come_from_the_palette_and_are_capped():
+    from app.story.schema import Background
+
+    assert planner.normalize(
+        _turn(background=Background(colours=["sky", "sea", "leaf", "sun"])), _request()
+    ).background.colours == ["sky", "sea", "leaf"]
+    assert planner.normalize(
+        _turn(background=Background(colours=[])), _request()
+    ).background.colours == ["sky"]
+    assert fallback_response(1).background.colours == ["sky", "sand"]

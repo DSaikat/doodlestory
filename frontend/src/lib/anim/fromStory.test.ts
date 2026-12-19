@@ -72,4 +72,16 @@ describe("placedFromStory", () => {
     const input = [drawing()];
     expect(placedFromStory(input, [], 1, 42)).toEqual(placedFromStory(input, [], 1, 42));
   });
+
+  it("forms an object where the child drew its stroke, at about the stroke size", () => {
+    const [object] = placedFromStory(
+      [drawing({ stroke_id: "s0", motion: "bounce" })],
+      [makeStroke(line)],
+      1,
+      7,
+    );
+    expect(object.x).toBeCloseTo(0.5);
+    expect(object.y).toBeCloseTo(0.5);
+    expect(object.size).toBeGreaterThan(0.4);
+  });
 });

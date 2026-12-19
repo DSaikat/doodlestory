@@ -41,7 +41,17 @@ export function placedFromStory(
     if (!isSprite && drawing.shapes.length === 0) return;
     const motion = motionFor(drawing.motion, stroke);
     const onPath = motion === "follow_path" && stroke;
-    const rest = onPath ? stroke.points[stroke.points.length - 1] : { x: drawing.anchor_x, y: drawing.anchor_y };
+    const box = stroke?.descriptor.bbox;
+    // A drawn object forms where the child's stroke was, at about the stroke's size.
+    const formsOnStroke = !onPath && stroke !== undefined && box !== undefined;
+    const rest = onPath
+      ? stroke.points[stroke.points.length - 1]
+      : formsOnStroke
+        ? { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+        : { x: drawing.anchor_x, y: drawing.anchor_y };
+    const size = formsOnStroke
+      ? Math.min(0.5, Math.max(0.15, box.maxY - box.minY, ((box.maxX - box.minX) * 9) / 16))
+      : drawing.size;
     placed.push({
       id: `r${round}-o${index}`,
       name: drawing.name,
@@ -50,7 +60,7 @@ export function placedFromStory(
       motion,
       x: rest.x,
       y: rest.y,
-      size: drawing.size,
+      size,
       seed: seed + round * 101 + index * 13,
       path: onPath ? (stroke as Stroke).points : ([] as Point[]),
     });
