@@ -32,8 +32,6 @@ function baseHelper(state: StoryState): Helper {
       return { lines: [messages.draw.more, messages.draw.moreDone], waiting: false };
     case "DRAW_3":
       return { lines: [messages.draw.continue, messages.draw.continueDone], waiting: false };
-    case "END":
-      return { lines: [messages.end], waiting: false };
     default:
       return { lines: [], waiting: false };
   }

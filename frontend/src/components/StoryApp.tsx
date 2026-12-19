@@ -69,6 +69,7 @@ export function StoryApp() {
         pointsLeft={budget.pointsLeft}
         onStroke={(points) => dispatch({ type: "STROKE_ADDED", points })}
       />
+      {state.step === "END" && <p className="the-end">{messages.end}</p>}
       <ActionBar>
         {state.step === "TOPIC" && (
           <TopicStep onSubmit={(topic) => dispatch({ type: "TOPIC_SUBMITTED", topic })} />

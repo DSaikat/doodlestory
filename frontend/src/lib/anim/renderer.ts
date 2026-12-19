@@ -13,12 +13,14 @@ import type { Placed, Scene } from "./scene";
 import { COLOUR_START_MS, DRAW_IN_END_MS, MOVE_END_MS, progress, ROUND_MS } from "./timeline";
 
 const PAPER = "#FFFDF6";
+const WASH = "#7CC8F0";
 const INK = "#2E2E3A";
 const STROKE_OUTLINE = { size: 6, thinning: 0.5, smoothing: 0.5, streamline: 0.5 };
 
 const generator = rough.generator();
 const roughCanvases = new WeakMap<HTMLCanvasElement, RoughCanvas>();
 const layerCache = new Map<string, Layers>();
+let washCache: Drawable | null = null;
 
 type Layers = { outline: Drawable[]; fills: Drawable[] };
 
@@ -71,6 +73,30 @@ function layersFor(sprite: SpriteDef, seed: number, size: number): Layers {
   const layers = { outline, fills };
   layerCache.set(key, layers);
   return layers;
+}
+
+/** Crayon-style wash over the whole canvas, revealed by the colouring sweep. */
+function washDrawable(): Drawable {
+  if (!washCache) {
+    washCache = generator.rectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, {
+      stroke: "none",
+      fill: WASH,
+      fillStyle: "solid",
+      roughness: 0.5,
+      seed: 7,
+    });
+  }
+  return washCache;
+}
+
+/** Colours the whole canvas, left to right, `amount` of the way across. */
+function paintWash(ctx: CanvasRenderingContext2D, amount: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, CANVAS_WIDTH * amount, CANVAS_HEIGHT);
+  ctx.clip();
+  roughFor(ctx.canvas).draw(washDrawable());
+  ctx.restore();
 }
 
 function fillStroke(ctx: CanvasRenderingContext2D, points: Point[]): void {
@@ -155,6 +181,7 @@ export function renderFrame(scene: Scene, t: number, ctx: CanvasRenderingContext
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   const colour = colourAt(scene, t);
+  if (colour > 0) paintWash(ctx, colour);
   paintStrokes(ctx, scene, t);
   scene.resting.forEach((el) => drawElement(ctx, el, REST_POSE, colour));
   scene.moving.forEach((el) => drawElement(ctx, el, movingPose(el, t), colour));

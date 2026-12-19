@@ -150,3 +150,32 @@ button.primary:disabled {
   color: #b3261e;
   font-size: 16px;
 }
+
+.the-end {
+  margin: 8px 0 0;
+  font-size: clamp(3.5rem, 10vw, 6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: #237a4b;
+  letter-spacing: 0.02em;
+  text-shadow: 0 6px 0 #ffc83d;
+  animation: the-end-in 0.8s ease-out both;
+}
+
+@keyframes the-end-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .the-end {
+    animation: none;
+  }
+}
