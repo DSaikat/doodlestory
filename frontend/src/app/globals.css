@@ -185,36 +185,8 @@ button.primary:disabled {
   text-align: center;
   letter-spacing: 0.06em;
   color: #237a4b;
-  background-image: linear-gradient(
-    100deg,
-    #237a4b 0%,
-    #237a4b 42%,
-    #ffc83d 50%,
-    #237a4b 58%,
-    #237a4b 100%
-  );
-  background-size: 250% 100%;
-  background-repeat: no-repeat;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 4px 10px rgba(34, 34, 59, 0.25));
-  animation:
-    the-end-in 0.8s ease-out both,
-    the-end-glow 3.6s ease-in-out 0.8s infinite;
-}
-
-/* One pass of the glow left to right (about 1.6 s), then a 2 s pause before the next pass. */
-@keyframes the-end-glow {
-  0% {
-    background-position: 100% 0;
-  }
-  45% {
-    background-position: 0% 0;
-  }
-  100% {
-    background-position: 0% 0;
-  }
+  text-shadow: 0 4px 0 #ffc83d;
+  animation: the-end-in 0.8s ease-out both;
 }
 
 @keyframes the-end-in {
@@ -236,8 +208,6 @@ button.primary:disabled {
 
   .the-end {
     animation: the-end-in 0.8s ease-out both;
-    background-image: none;
-    -webkit-text-fill-color: #237a4b;
   }
 }
 

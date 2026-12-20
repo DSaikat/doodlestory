@@ -234,10 +234,10 @@ Outcomes:
 **Comfort**
 - No flashing more than 3 times per second, no full-screen colour flashes, no shaking or strobe motions, no sudden sounds (v1 has no sound).
 - With `prefers-reduced-motion`, use slower, gentler easing.
-- **Glow sweeps** (decorative, gold, left to right, one pass about 1.6 s):
+- **Glow sweeps** (decorative, gold, left to right, one pass about 1.6 s), on the three buttons only:
   - The three buttons (Proceed, Show me what you can do, Start a new story) have a 1 s pause between passes (2.6 s cycle).
-  - "The End" has a 2 s pause (3.6 s cycle).
-  - Both stop under `prefers-reduced-motion`.
+  - Stops under `prefers-reduced-motion`.
+  - "The End" has no glow. It is a static heading that fades in.
 
 ## Testing
 
@@ -404,7 +404,8 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Name prompt and Proceed glow (requested 2026-12-20): "Please enter your name (a short name is fine)" now uses the `topic` style (18 px, soft gray), the same as "Your story idea", but is left aligned like the welcome heading (`.name-prompt`). The Proceed button has the same left-to-right glow as "The End": a gold band sweeps across in about 1.6 s, then pauses 2 s (`.glow-sweep`, a pseudo-element, so the white text stays readable). Reduced motion turns it off. Built, not tested. A screenshot checked the look.
   - Buttons glow (requested 2026-12-20): "Show me what you can do" and "Start a new story" use the same `.glow-sweep` as Proceed. For all three buttons, the pause between sweeps is now 1 s (cycle 2.6 s, sweep about 1.6 s). "The End" keeps its 2 s pause. Built, not tested.
   - Fixed in the same change: the empty canvas on the topic page showed a grey vignette, because the vignette was drawn at full strength for a blank picture. The vignette is now drawn only when the picture has strokes.
-  - "The End" (requested 2026-12-20): now at the bottom of the page, below the helper message. It is a heading up to 6 rem (clamp 3.5 rem to 6 rem) in Story Green (`#237a4b`, AA on paper), tracked out with a soft drop shadow. A gold glow sweeps left to right in about 1.6 s, then pauses 2 s before the next sweep (3.6 s cycle, CSS keyframes). Reduced motion turns the glow off. Built, not tested.
+  - "The End" (requested 2026-12-20): now at the bottom of the page, below the helper message. It is a heading up to 6 rem (clamp 3.5 rem to 6 rem) in Story Green (`#237a4b`, AA on paper), tracked out with a soft drop shadow. A gold glow sweeps left to right in about 1.6 s, then pauses 2 s before the next sweep (3.6 s cycle, CSS keyframes). Reduced motion turns the glow off. Built, not tested. Later the glow was removed (see next line).
+  - "The End" glow removed (requested 2026-12-20): "The End" is now a static heading that fades in, with no sweep and no sweep keyframes. Built, not tested.
   - Fixed after user testing: every topic got the same stock boat story, and its doodle did not match the topic. Root cause: the story call had a 15 s LLM timeout, but a full story and picture takes about 27 s live, so every call timed out and fell back. The story call now gets 60 s on the server and the browser waits up to 90 s. The picture is trimmed to 6 to 14 strokes of 6 to 30 points, and the prompt asks for the topic's own subject and story. Commit `312ba7e`. One live turn was checked (about 28 s, topic-specific, no fallback). Doodle relevance was not checked on screen.
   - Fixed after user testing: the page crashed ("This page couldn't load") once a live story arrived. Root cause: the server sends `background` as `{colours: [...]}`, but the client read it as a plain array, so `.map` threw and React unmounted the app. The client now reads `background.colours`. Reproduced and confirmed with a headless browser against the live path; the story reaches The End with no page errors.
 
