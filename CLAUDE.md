@@ -89,7 +89,7 @@ docs/              # Wireframe_v1.0.xlsx
 
 **Flow change (requested 2026-12-20):** the wireframe's drawing rounds (Pages 3, 5, 6 and 7, with their `DRAW_*`, `THINK_2/3` and `ANIMATE_2/3` states) are removed. The child types a topic, the model returns the whole story and picture, the picture draws itself, and the story ends. Nothing is drawn by the child and no more input is asked for. The table below is the source of truth for the UI.
 
-One column, centred, max width about 1000 px. From top to bottom: **canvas**, **story panel** (title and story lines in a storybook style), **helper message** (instructions, smaller). Keep story lines visually separate from instructions so children can tell them apart. There is no Done button.
+One column, centred, max width about 1000 px. From top to bottom: **canvas**, **story panel** (title and story lines in a storybook style), **helper message** (instructions, smaller), and at the end **The End** banner at the bottom of the page. Keep story lines visually separate from instructions so children can tell them apart. There is no Done button.
 
 Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "canvas"). Every string lives in `content/messages.ts`, and tests assert against it.
 
@@ -99,7 +99,7 @@ Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "c
 | Page 2 | `TOPIC` | shown, empty, locked | "Welcome {name}" · "Here you are the creator of a story told with animation. Write a few words about what the story is about and I will help you complete the story." | topic input (placeholder "Your words"), **Show me what you can do >>** |
 | Page 4 (reused) | `THINK` | empty, locked | "That's great, let me see what I can do with it…" · topic shown | none |
 | Pages 5 to 8 (merged) | `ANIMATE` | the painted background is laid across left to right, then the brush strokes draw in order over 7 s; the finished picture holds for 1 s with a soft vignette | none | none |
-| Page 8 (end) | `END` | the finished painting | story title and 4 or 5 story lines in the story panel · "The End" | **Start a new story**. **Download animation** is added in Iteration 6 |
+| Page 8 (end) | `END` | the finished painting | story title and 4 or 5 story lines in the story panel · "The End" at the bottom of the page | **Start a new story**. **Download animation** is added in Iteration 6 |
 
 **Start a new story** clears the canvas, story lines, title and strokes, keeps the name, and goes to `TOPIC` (Page 2).
 
@@ -132,7 +132,7 @@ Interaction rules:
 | Phase | Time | What happens |
 |---|---|---|
 | Draw | 0-7000 ms | The background is laid across left to right, and each brush stroke paints in turn, in an equal share of the time. |
-| Hold | 7000-8000 ms | The finished painting holds, with the vignette fading in. Then the story lines appear in the panel and "The End" shows. |
+| Hold | 7000-8000 ms | The finished painting holds, with the vignette fading in. Then the story lines appear in the panel and "The End" shows at the bottom. |
 
 - No random numbers are used, so there is no seed.
 - Aim for 60 fps on a mid-range laptop or tablet, with a minimum of 30 fps. Do the drawing work in `requestAnimationFrame`, never in React state updates.
@@ -392,6 +392,7 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Tests: the backend fixture and `test_story.py` helper gained the `background` field. Frontend story and state-machine test fixtures gained it too. Nothing was run.
   - Not verified: how the brush look and background render on screen, and whether the live model follows the new picture prompt.
   - Doodle quality (after user testing: the doodles were poor): checked with live screenshots. The first picture was a bird with open lines and no solid shapes, so the model had nothing to fill. Changes: the `filled` flag on strokes (schema, planner, prompt, fallback story and fixtures), filled shapes painted solid and smoothed, and grain lowered. The dragon topic now reads as a dragon in two live runs. Still weak: the model's output varies run to run, and open lines are thin. No new plugin or dependency was added, since `CLAUDE.md` requires approval. `roughjs` is approved and unused, and could add hand-drawn outlines if wanted.
+  - "The End" (requested 2026-12-20): now at the bottom of the page, below the helper message. It is a heading up to 6 rem (clamp 3.5 rem to 6 rem) in Story Green (`#237a4b`, AA on paper), tracked out with a soft drop shadow. A gold glow sweeps left to right in about 1.6 s, then pauses 2 s before the next sweep (3.6 s cycle, CSS keyframes). Reduced motion turns the glow off. Built, not tested.
   - Fixed after user testing: every topic got the same stock boat story, and its doodle did not match the topic. Root cause: the story call had a 15 s LLM timeout, but a full story and picture takes about 27 s live, so every call timed out and fell back. The story call now gets 60 s on the server and the browser waits up to 90 s. The picture is trimmed to 6 to 14 strokes of 6 to 30 points, and the prompt asks for the topic's own subject and story. Commit `312ba7e`. One live turn was checked (about 28 s, topic-specific, no fallback). Doodle relevance was not checked on screen.
   - Fixed after user testing: the page crashed ("This page couldn't load") once a live story arrived. Root cause: the server sends `background` as `{colours: [...]}`, but the client read it as a plain array, so `.map` threw and React unmounted the app. The client now reads `background.colours`. Reproduced and confirmed with a headless browser against the live path; the story reaches The End with no page errors.
 

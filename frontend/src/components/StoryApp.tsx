@@ -50,7 +50,6 @@ export function StoryApp() {
     <>
       {state.topic && <p className="topic">{`${messages.topic.label}: ${state.topic}`}</p>}
       <StoryCanvas picture={picture} animating={step === "ANIMATE"} />
-      {step === "END" && <p className="the-end">{messages.end}</p>}
       <ActionBar>
         {step === "TOPIC" && (
           <TopicStep onSubmit={(topic) => dispatch({ type: "TOPIC_SUBMITTED", topic })} />
@@ -59,6 +58,7 @@ export function StoryApp() {
       </ActionBar>
       <StoryPanel title={state.title} lines={state.storyLines} />
       <HelperMessage lines={helperFor(state)} />
+      {step === "END" && <p className="the-end">{messages.end}</p>}
     </>
   );
 }
