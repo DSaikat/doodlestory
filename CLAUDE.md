@@ -95,13 +95,15 @@ Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "c
 
 | Wireframe | State(s) | Canvas | Messages | Controls |
 |---|---|---|---|---|
-| Page 1 | `NAME` | hidden | "Welcome to the magical world of story creation" · "Please enter your name (a short name is fine)" | name input, **Proceed >>**, plus a small "Sign in / Sign up" link (see below) |
-| Page 2 | `TOPIC` | shown, empty, locked | "Welcome {name}" · "Here you are the creator of a story told with animation. Write a few words about what the story is about and I will help you complete the story." | topic input (placeholder "Your words"), **Show me what you can do >>** |
+| Page 1 | `NAME` | hidden | "Welcome to the magical world of story creation" · "Please enter your name (a short name is fine)" | name input, **Proceed >>** (glowing, see Comfort), plus a small "Sign in / Sign up" link (see below). The name prompt is left aligned in the `topic` style |
+| Page 2 | `TOPIC` | shown, empty, locked | "Welcome {name}" · "Here you are the creator of a story told with animation. Write a few words about what the story is about and I will help you complete the story." | topic input (placeholder "Your words"), **Show me what you can do >>** (glowing). The welcome sits under the title: greeting in a purple heading with a yellow underline, intro in a white card with a yellow border |
 | Page 4 (reused) | `THINK` | empty, locked | one quirky, funny line from the model about the topic (see AI design), in the same font as the topic line · topic shown. Falls back to "That's great, let me see what I can do with it…" | none |
 | Pages 5 to 8 (merged) | `ANIMATE` | the painted background is laid across left to right, then the brush strokes draw in order over 7 s; the finished picture holds for 1 s with a soft vignette | none | none |
-| Page 8 (end) | `END` | the finished painting | story title and 4 or 5 story lines in the story panel · "The End" at the bottom of the page | **Start a new story**. **Download animation** is added in Iteration 6 |
+| Page 8 (end) | `END` | the finished painting | story title and 4 or 5 story lines in the story panel · "The End" at the bottom of the page | **Start a new story** (glowing). **Download animation** is added in Iteration 6 |
 
 **Start a new story** clears the canvas, story lines, title and strokes, keeps the name, and goes to `TOPIC` (Page 2).
+
+**Text styles:** the name prompt and "Your story idea" share the `topic` style (18 px, soft gray `#5c5f70`). The name prompt is left aligned, and the topic line is centred. The THINK line (quirky line from the model) also uses the `topic` style.
 
 **Sign up / sign in** is not in the wireframe, so keep it small and optional:
 - A "Sign in / Sign up" link on Page 1 opens a simple panel (`AUTH` state) with username + password, and a display name on sign up.
@@ -232,6 +234,10 @@ Outcomes:
 **Comfort**
 - No flashing more than 3 times per second, no full-screen colour flashes, no shaking or strobe motions, no sudden sounds (v1 has no sound).
 - With `prefers-reduced-motion`, use slower, gentler easing.
+- **Glow sweeps** (decorative, gold, left to right, one pass about 1.6 s):
+  - The three buttons (Proceed, Show me what you can do, Start a new story) have a 1 s pause between passes (2.6 s cycle).
+  - "The End" has a 2 s pause (3.6 s cycle).
+  - Both stop under `prefers-reduced-motion`.
 
 ## Testing
 
