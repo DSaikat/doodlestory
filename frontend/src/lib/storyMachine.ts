@@ -54,7 +54,7 @@ export function storyReducer(state: StoryState, event: StoryEvent): StoryState {
       return {
         ...state,
         step: "ANIMATE",
-        background: event.story.background,
+        background: event.story.background.colours,
         strokes: event.story.strokes,
         title: event.story.title,
         pendingLines: event.story.story_lines,

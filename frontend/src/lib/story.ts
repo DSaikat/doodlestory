@@ -4,7 +4,7 @@ import type { PenStroke } from "./picture";
 
 export type StoryResult = {
   title: string;
-  background: string[];
+  background: { colours: string[] };
   strokes: PenStroke[];
   story_lines: string[];
   fallback: boolean;
@@ -13,7 +13,7 @@ export type StoryResult = {
 export function stockStory(): StoryResult {
   return {
     title: fallbackJson.title,
-    background: fallbackJson.background,
+    background: { colours: fallbackJson.background },
     strokes: fallbackJson.strokes,
     story_lines: fallbackJson.lines,
     fallback: true,

@@ -390,6 +390,7 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Built: strokes are brush shapes from `perfect-freehand` with a highlight. The model also returns a 1 to 3 colour background, which is laid across the whole canvas during the draw phase. Paper grain covers the canvas, and a vignette fades in during the hold. Stroke limits went up to 16 strokes, 60 points each and 600 points in all, and widths to 2 to 16 px. Randomness is seeded (`lib/rng.ts`), so frames stay identical between runs.
   - Tests: the backend fixture and `test_story.py` helper gained the `background` field. Frontend story and state-machine test fixtures gained it too. Nothing was run.
   - Not verified: how the brush look and background render on screen, and whether the live model follows the new picture prompt.
+  - Fixed after user testing: the page crashed ("This page couldn't load") once a live story arrived. Root cause: the server sends `background` as `{colours: [...]}`, but the client read it as a plain array, so `.map` threw and React unmounted the app. The client now reads `background.colours`. Reproduced and confirmed with a headless browser against the live path; the story reaches The End with no page errors.
 
 
 (Claude: after each iteration, record what was built, the test counts per layer, the PR number and anything deferred, in the same style as above.)

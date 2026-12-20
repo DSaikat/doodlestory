@@ -7,7 +7,7 @@ describe("requestStory", () => {
   it("returns the server's story", async () => {
     const story = {
       title: "A Turtle",
-      background: ["sky"],
+      background: { colours: ["sky"] },
       strokes: [],
       story_lines: ["A turtle naps."],
       fallback: false,
