@@ -13,6 +13,7 @@ import { HelperMessage } from "./HelperMessage";
 import { NameStep } from "./NameStep";
 import { StoryCanvas } from "./StoryCanvas";
 import { StoryPanel } from "./StoryPanel";
+import { ThinkingIcon } from "./ThinkingIcon";
 import { WelcomeMessage } from "./WelcomeMessage";
 import { TopicStep } from "./TopicStep";
 
@@ -75,7 +76,12 @@ export function StoryApp() {
       </ActionBar>
       <StoryPanel title={state.title} lines={state.storyLines} />
       {!welcome && <HelperMessage lines={helper} />}
-      {step === "THINK" && thinkingLine && <p className="topic thinking">{thinkingLine}</p>}
+      {step === "THINK" && (
+        <p className="topic thinking">
+          {thinkingLine}
+          <ThinkingIcon />
+        </p>
+      )}
       {step === "END" && <p className="the-end">{messages.end}</p>}
       {step === "END" && <EndPanel onStartNew={() => dispatch({ type: "START_NEW_STORY" })} />}
     </>

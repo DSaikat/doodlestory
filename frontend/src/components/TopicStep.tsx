@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { messages } from "../content/messages";
 import { checkSafety } from "../lib/safety";
+import { requestButtonLabel } from "../lib/story";
 import { isValidTopic } from "../lib/validation";
 import { SafetyNotice, type Notice } from "./SafetyNotice";
 
@@ -10,6 +11,17 @@ export function TopicStep({ onSubmit }: Props) {
   const [topic, setTopic] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [checking, setChecking] = useState(false);
+  const [submitLabel, setSubmitLabel] = useState<string>(messages.topic.submit);
+
+  useEffect(() => {
+    let current = true;
+    void requestButtonLabel().then((label) => {
+      if (current) setSubmitLabel(label);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +54,7 @@ export function TopicStep({ onSubmit }: Props) {
           maxLength={120}
         />
         <button className="primary glow-sweep" type="submit" disabled={checking}>
-          {messages.topic.submit}
+          {submitLabel}
         </button>
       </form>
       {notice && (

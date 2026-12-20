@@ -70,3 +70,14 @@ class ThinkingLine(Strict):
 class ThinkingResponse(Strict):
     line: str
     fallback: bool
+
+
+class ButtonLabel(Strict):
+    """A short, clever call-to-action for the topic button."""
+
+    label: str
+
+
+class ButtonLabelResponse(Strict):
+    label: str
+    fallback: bool

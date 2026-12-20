@@ -6,9 +6,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.ratelimit import RateLimiter
+from app.story.button import FALLBACK_LABEL, button_label
 from app.story.fallback import fallback_response
 from app.story.planner import story_turn
-from app.story.schema import StoryRequest, StoryResponse, ThinkingResponse
+from app.story.schema import ButtonLabelResponse, StoryRequest, StoryResponse, ThinkingResponse
 from app.story.thinking import FALLBACK_LINE, thinking_line
 
 router = APIRouter(prefix="/api/story")
@@ -30,3 +31,11 @@ def thinking(body: StoryRequest, request: Request):
     if not limiter.allow(request.client.host if request.client else "unknown"):
         return JSONResponse(ThinkingResponse(line=FALLBACK_LINE, fallback=True).model_dump(), status_code=429)
     return thinking_line(body)
+
+
+@router.get("/button-label", response_model=ButtonLabelResponse)
+def label(request: Request):
+    """A clever label for the topic button. Shares the story rate limit."""
+    if not limiter.allow(request.client.host if request.client else "unknown"):
+        return JSONResponse(ButtonLabelResponse(label=FALLBACK_LABEL, fallback=True).model_dump(), status_code=429)
+    return button_label()

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "../src/content/messages";
-import { FAKE_STORY_LINES, FAKE_STORY_TITLE } from "./story-lines";
+import { FAKE_STORY_LINES, FAKE_STORY_TITLE, FAKE_SUBMIT_LABEL } from "./story-lines";
 
 const canvasOf = (page: Page) => page.getByRole("img", { name: messages.canvas.label });
 
@@ -28,7 +28,7 @@ test("walks Page 1 to The End, then starts a new story", async ({ page }) => {
 
   await expect(page.getByText(messages.topic.welcome("Mia"))).toBeVisible();
   await page.getByLabel(messages.topic.placeholder).fill("a brave little turtle");
-  await page.getByRole("button", { name: messages.topic.submit }).click();
+  await page.getByRole("button", { name: FAKE_SUBMIT_LABEL }).click();
 
   // Thinking, then the picture draws itself, with no further input from the child.
   await expect(page.locator(".thinking")).toBeVisible();
