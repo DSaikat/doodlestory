@@ -17,7 +17,7 @@ from app.story.schema import PenStroke, StoryRequest, StoryTurn
 
 def _stroke(points: int = 3, colour: str = "sea", width: float = 4) -> dict:
     pts = [{"x": 0.1 * i, "y": 0.1 * i} for i in range(points)]
-    return {"points": pts, "colour": colour, "width": width}
+    return {"points": pts, "colour": colour, "width": width, "filled": False}
 
 
 def _turn(**overrides) -> StoryTurn:

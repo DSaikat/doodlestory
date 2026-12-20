@@ -30,6 +30,10 @@ y grows DOWNWARD, so the top of the picture is near y = 0 and the bottom is near
 and 0.95 on both axes. Each stroke has a colour from allowed_colours and a width from 3 to 14 (canvas pixels). Use
 thick strokes for big shapes and thin strokes for details.
 
+Filled: set "filled" to true for a closed shape that should be painted solid, such as a body, a wing, a sail,
+a sun or a cloud. Its points must go all the way round the outline. Use "filled": false for open lines such as
+legs, ropes, waves, tails and details. Build the main subject from 3 to 5 filled shapes, then add open-line details.
+
 Reply only with the JSON."""
 
 

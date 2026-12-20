@@ -26,9 +26,12 @@ class Point2(Strict):
 
 
 class PenStroke(Strict):
+    """A brush stroke. A filled stroke is a closed shape painted solid in its colour."""
+
     points: list[Point2]
     colour: Colour
     width: float
+    filled: bool
 
 
 class Background(Strict):

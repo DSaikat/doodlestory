@@ -120,8 +120,8 @@ Interaction rules:
 ### Canvas
 - Logical size **960×540 (16:9)**, scaled to the container and multiplied by `devicePixelRatio` for sharpness. Picture points are stored in normalised 0..1 coordinates.
 - Paper-white base (`#FFFDF6`), covered by the painted background: a top-to-bottom gradient in the model's 1 to 3 palette colours, with 160 brush dabs (seeded, so the same every run).
-- Strokes are brush shapes: `perfect-freehand` turns each stroke's points into a tapered outline (width 2 to 16 px from the model), filled in its palette colour with a faint white highlight along it.
-- Paper grain (a seeded 128 px tile) covers the whole canvas, and a soft vignette fades in during the hold.
+- Filled strokes are painted solid, with their outline smoothed through the midpoints of their points, so they look organic. Open strokes are brush shapes: `perfect-freehand` turns each stroke's points into a tapered outline (width 2 to 16 px from the model), filled in its palette colour with a faint white highlight along it.
+- Paper grain (a seeded 128 px tile, alpha up to 12 of 255) covers the whole canvas, and a soft vignette fades in during the hold.
 
 ### From model to picture
 1. **Topic:** the child's topic goes to the server after the local and moderation checks (see [AI design](#ai-design)). THINK lasts at least 2 s and waits for the reply (90 s limit in the browser; the server gives the story call 60 s).
@@ -162,11 +162,11 @@ There is an `OPENAI_API_KEY` in the `.env` file in the project root. `.env` is g
 {
   "title": "string, at most 6 words",
   "background": { "colours": ["1 to 3 palette names, top to bottom"] },
-  "strokes": [ { "points": [{"x": 0.5, "y": 0.5}], "colour": "<palette name>", "width": 4 } ],
+  "strokes": [ { "points": [{"x": 0.5, "y": 0.5}], "colour": "<palette name>", "width": 4, "filled": false } ],
   "story_lines": ["4 or 5 lines, each at most 15 words"]
 }
 ```
-- The picture is a painted background plus 6 to 14 brush strokes, layered back to front, that paint the story's main scene in a finished picture-book style. Each stroke has 6 to 30 points along a smooth curve, and widths of 3 to 14 px. Point x grows to the right and y grows **downward**, both 0..1. Colours come only from `catalog/palette.json`.
+- The picture is a painted background plus 6 to 14 brush strokes, layered back to front, that paint the story's main scene in a finished picture-book style. Each stroke has 6 to 30 points along a smooth curve, widths of 3 to 14 px, and a `filled` flag. A filled stroke is a closed shape painted solid (a body, a wing, a sail); an open stroke is a brush line (legs, tails, details). The prompt asks for 3 to 5 filled shapes for the main subject. Point x grows to the right and y grows **downward**, both 0..1. Colours come only from `catalog/palette.json`.
 - The server checks the schema strictly (no extra fields, palette colour names only). It clamps points to 0..1 and widths to 2..16, keeps at most 14 strokes, 30 points per stroke and 600 points in all, and drops strokes with fewer than 2 points. It keeps at most 3 background colours (default sky). A reply with no drawable strokes counts as a failure.
 - Story arc: the beginning in the first line or two, the middle, and an ending that concludes warmly. The title is at most 6 words.
 - Subject: the prompt tells the model to draw the topic's main character or object recognisably, and to tell a story from the topic's own characters and events. A generic story or a generic object for every topic is a prompt failure.
@@ -391,6 +391,7 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Built: strokes are brush shapes from `perfect-freehand` with a highlight. The model also returns a 1 to 3 colour background, which is laid across the whole canvas during the draw phase. Paper grain covers the canvas, and a vignette fades in during the hold. Stroke limits went up to 16 strokes, 60 points each and 600 points in all, and widths to 2 to 16 px. Randomness is seeded (`lib/rng.ts`), so frames stay identical between runs.
   - Tests: the backend fixture and `test_story.py` helper gained the `background` field. Frontend story and state-machine test fixtures gained it too. Nothing was run.
   - Not verified: how the brush look and background render on screen, and whether the live model follows the new picture prompt.
+  - Doodle quality (after user testing: the doodles were poor): checked with live screenshots. The first picture was a bird with open lines and no solid shapes, so the model had nothing to fill. Changes: the `filled` flag on strokes (schema, planner, prompt, fallback story and fixtures), filled shapes painted solid and smoothed, and grain lowered. The dragon topic now reads as a dragon in two live runs. Still weak: the model's output varies run to run, and open lines are thin. No new plugin or dependency was added, since `CLAUDE.md` requires approval. `roughjs` is approved and unused, and could add hand-drawn outlines if wanted.
   - Fixed after user testing: every topic got the same stock boat story, and its doodle did not match the topic. Root cause: the story call had a 15 s LLM timeout, but a full story and picture takes about 27 s live, so every call timed out and fell back. The story call now gets 60 s on the server and the browser waits up to 90 s. The picture is trimmed to 6 to 14 strokes of 6 to 30 points, and the prompt asks for the topic's own subject and story. Commit `312ba7e`. One live turn was checked (about 28 s, topic-specific, no fallback). Doodle relevance was not checked on screen.
   - Fixed after user testing: the page crashed ("This page couldn't load") once a live story arrived. Root cause: the server sends `background` as `{colours: [...]}`, but the client read it as a plain array, so `.map` threw and React unmounted the app. The client now reads `background.colours`. Reproduced and confirmed with a headless browser against the live path; the story reaches The End with no page errors.
 

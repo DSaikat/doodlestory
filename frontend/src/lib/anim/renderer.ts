@@ -11,6 +11,7 @@ const FALLBACK_COLOUR = "#8ED1F5";
 const BRUSH_SIZE_PER_PIXEL = 1.6;
 const BRUSH = { thinning: 0.45, smoothing: 0.6, streamline: 0.55, simulatePressure: true };
 const GRAIN_SIZE = 128;
+const GRAIN_ALPHA_MAX = 12;
 
 type Dab = { x: number; y: number; rx: number; ry: number; angle: number; colour: number; alpha: number };
 
@@ -44,7 +45,7 @@ function grainTile(): HTMLCanvasElement {
     image.data[i] = shade;
     image.data[i + 1] = shade;
     image.data[i + 2] = shade;
-    image.data[i + 3] = Math.floor(random() * 36);
+    image.data[i + 3] = Math.floor(random() * GRAIN_ALPHA_MAX);
   }
   ctx.putImageData(image, 0, 0);
   grain = tile;
@@ -101,6 +102,10 @@ function paintStroke(ctx: CanvasRenderingContext2D, stroke: PenStroke, amount: n
   const count = Math.max(2, Math.ceil(stroke.points.length * amount));
   const visible = stroke.points.slice(0, count);
   const colour = PALETTE[stroke.colour] ?? INK;
+  if (stroke.filled && count >= 3) {
+    paintSolid(ctx, visible, colour);
+    return;
+  }
   const outline = getStroke(
     visible.map((p) => [p.x * CANVAS_WIDTH, p.y * CANVAS_HEIGHT]),
     { size: stroke.width * BRUSH_SIZE_PER_PIXEL, ...BRUSH },
@@ -113,6 +118,26 @@ function paintStroke(ctx: CanvasRenderingContext2D, stroke: PenStroke, amount: n
     ctx.restore();
   }
   highlightLine(ctx, visible, Math.max(1, stroke.width * 0.25));
+}
+
+/** Paints a closed shape solid. Its outline is smoothed through the midpoints of the points, so it looks organic. */
+function paintSolid(ctx: CanvasRenderingContext2D, points: Point[], colour: string): void {
+  const px = (p: Point) => p.x * CANVAS_WIDTH;
+  const py = (p: Point) => p.y * CANVAS_HEIGHT;
+  const mid = (a: Point, b: Point) => ({ x: (px(a) + px(b)) / 2, y: (py(a) + py(b)) / 2 });
+  const start = mid(points[points.length - 1], points[0]);
+  ctx.save();
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y);
+  points.forEach((p, index) => {
+    const next = points[(index + 1) % points.length];
+    const m = mid(p, next);
+    ctx.quadraticCurveTo(px(p), py(p), m.x, m.y);
+  });
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function fillPolygon(ctx: CanvasRenderingContext2D, outline: number[][]): void {

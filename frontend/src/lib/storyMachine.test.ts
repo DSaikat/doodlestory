@@ -5,7 +5,7 @@ import { initialState, storyReducer, type StoryEvent, type StoryState } from "./
 const story: StoryResult = {
   title: "A Brave Turtle",
   background: { colours: ["sky"] },
-  strokes: [{ points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], colour: "sea", width: 4 }],
+  strokes: [{ points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], colour: "sea", width: 4, filled: false }],
   story_lines: ["A turtle sets out.", "It reaches the sea."],
   fallback: false,
 };

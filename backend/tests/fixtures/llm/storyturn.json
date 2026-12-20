@@ -31,7 +31,8 @@
           "x": 0.35,
           "y": 0.62
         }
-      ]
+      ],
+      "filled": true
     },
     {
       "colour": "ink",
@@ -45,7 +46,8 @@
           "x": 0.5,
           "y": 0.3
         }
-      ]
+      ],
+      "filled": false
     },
     {
       "colour": "coral",
@@ -67,7 +69,8 @@
           "x": 0.5,
           "y": 0.32
         }
-      ]
+      ],
+      "filled": true
     },
     {
       "colour": "sea",
@@ -93,7 +96,8 @@
           "x": 0.95,
           "y": 0.78
         }
-      ]
+      ],
+      "filled": false
     }
   ],
   "story_lines": [

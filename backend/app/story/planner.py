@@ -54,6 +54,7 @@ def _tidy_stroke(stroke: PenStroke) -> PenStroke | None:
         points=points,
         colour=stroke.colour,
         width=_clamp(stroke.width, MIN_WIDTH, MAX_WIDTH),
+        filled=stroke.filled,
     )
 
 
