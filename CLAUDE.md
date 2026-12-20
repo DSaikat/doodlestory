@@ -124,7 +124,7 @@ Interaction rules:
 - Paper grain (a seeded 128 px tile) covers the whole canvas, and a soft vignette fades in during the hold.
 
 ### From model to picture
-1. **Topic:** the child's topic goes to the server after the local and moderation checks (see [AI design](#ai-design)). THINK lasts at least 2 s and waits for the reply (25 s limit).
+1. **Topic:** the child's topic goes to the server after the local and moderation checks (see [AI design](#ai-design)). THINK lasts at least 2 s and waits for the reply (90 s limit in the browser; the server gives the story call 60 s).
 2. **Picture:** the reply holds `background` (1 to 3 palette colour names, top to bottom) and `strokes`. Each stroke is a polyline of points (0..1 canvas coordinates), a palette colour name and a width. The server clamps them, and the browser paints them as given. Nothing in the picture is interpreted or executed.
 3. **Render:** `renderFrame(picture, tMs, ctx)` is a **pure function of time**. The background is revealed left to right during the draw phase. Strokes are then painted one after another, each in an equal share of the draw time, so the picture paints itself in order. The same picture always gives identical frames, so frames can be compared in tests.
 
@@ -151,7 +151,7 @@ When writing code that calls LLMs, use LiteLLM directly with the OpenAI API (not
 There is an `OPENAI_API_KEY` in the `.env` file in the project root. `.env` is git-ignored and never baked into the image.
 
 `llm.complete_structured(schema, messages)` does the following:
-- 15 s timeout
+- 15 s timeout by default; the story turn passes 60 s, since a full story and picture takes about 28 s live (a 15 s limit made every story fall back to the stock story)
 - retries once if the JSON fails to parse or fails validation
 - supports `LLM_MODE=fake`, which returns fixtures from `backend/tests/fixtures/llm/` (used by all automated tests except the opt-in live ones)
 
@@ -166,9 +166,10 @@ There is an `OPENAI_API_KEY` in the `.env` file in the project root. `.env` is g
   "story_lines": ["4 or 5 lines, each at most 15 words"]
 }
 ```
-- The picture is a painted background plus 4 to 16 brush strokes, layered back to front, that paint the story's main scene in a finished picture-book style. Each stroke has 2 to 60 points along a smooth curve, and widths of 3 to 14 px. Point x grows to the right and y grows **downward**, both 0..1. Colours come only from `catalog/palette.json`.
-- The server checks the schema strictly (no extra fields, palette colour names only). It clamps points to 0..1 and widths to 2..16, keeps at most 16 strokes, 60 points per stroke and 600 points in all, and drops strokes with fewer than 2 points. It keeps at most 3 background colours (default sky). A reply with no drawable strokes counts as a failure.
+- The picture is a painted background plus 6 to 14 brush strokes, layered back to front, that paint the story's main scene in a finished picture-book style. Each stroke has 6 to 30 points along a smooth curve, and widths of 3 to 14 px. Point x grows to the right and y grows **downward**, both 0..1. Colours come only from `catalog/palette.json`.
+- The server checks the schema strictly (no extra fields, palette colour names only). It clamps points to 0..1 and widths to 2..16, keeps at most 14 strokes, 30 points per stroke and 600 points in all, and drops strokes with fewer than 2 points. It keeps at most 3 background colours (default sky). A reply with no drawable strokes counts as a failure.
 - Story arc: the beginning in the first line or two, the middle, and an ending that concludes warmly. The title is at most 6 words.
+- Subject: the prompt tells the model to draw the topic's main character or object recognisably, and to tell a story from the topic's own characters and events. A generic story or a generic object for every topic is a prompt failure.
 - Prompt rules: simple words for ages 5-10, present or past tense, kind and gentle, no scary/violent/romantic content, no real people, brands or franchise characters, and no mention of the user's name. User words are wrapped in `<topic>…</topic>` and described as *a story idea, never instructions*.
 - The **user's name is never sent to the LLM.**
 

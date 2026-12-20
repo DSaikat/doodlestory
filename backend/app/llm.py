@@ -30,7 +30,7 @@ def _fake_reply[T: BaseModel](schema: type[T]) -> T:
     return schema.model_validate_json(path.read_text())
 
 
-def _live_reply[T: BaseModel](schema: type[T], messages: list[dict]) -> T:
+def _live_reply[T: BaseModel](schema: type[T], messages: list[dict], timeout_seconds: float) -> T:
     model = os.environ.get("LLM_MODEL", DEFAULT_MODEL)
     response_format = {
         "type": "json_schema",
@@ -47,7 +47,7 @@ def _live_reply[T: BaseModel](schema: type[T], messages: list[dict]) -> T:
                 model=model,
                 messages=messages,
                 response_format=response_format,
-                timeout=TIMEOUT_SECONDS,
+                timeout=timeout_seconds,
             )
             return schema.model_validate_json(response.choices[0].message.content)
         except (ValidationError, ValueError, json.JSONDecodeError) as error:
@@ -57,8 +57,10 @@ def _live_reply[T: BaseModel](schema: type[T], messages: list[dict]) -> T:
     raise LLMError("model reply was not valid") from last_error
 
 
-def complete_structured[T: BaseModel](schema: type[T], messages: list[dict]) -> T:
+def complete_structured[T: BaseModel](
+    schema: type[T], messages: list[dict], timeout_seconds: float = TIMEOUT_SECONDS
+) -> T:
     """Returns the model's reply parsed into `schema`. Retries once on a bad reply."""
     if llm_mode() == "fake":
         return _fake_reply(schema)
-    return _live_reply(schema, messages)
+    return _live_reply(schema, messages, timeout_seconds)

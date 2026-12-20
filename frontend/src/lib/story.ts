@@ -20,7 +20,7 @@ export function stockStory(): StoryResult {
   };
 }
 
-export async function requestStory(topic: string, timeoutMs = 25_000): Promise<StoryResult> {
+export async function requestStory(topic: string, timeoutMs = 90_000): Promise<StoryResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

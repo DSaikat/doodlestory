@@ -11,14 +11,16 @@ from app.story.schema import Background, PenStroke, Point2, StoryRequest, StoryR
 MAX_LINES = 5
 MAX_LINE_WORDS = 15
 MAX_TITLE_WORDS = 6
-MAX_STROKES = 16
-MAX_POINTS_PER_STROKE = 60
+MAX_STROKES = 14
+MAX_POINTS_PER_STROKE = 30
 MAX_TOTAL_POINTS = 600
 MIN_POINTS = 2
 MIN_WIDTH = 2
 MAX_WIDTH = 16
 MAX_BACKGROUND_COLOURS = 3
 ATTEMPTS = 2
+# A whole picture plus story is much longer than a moderation reply: about 25 s in testing.
+STORY_TIMEOUT_SECONDS = 60
 
 
 def _clamp(value: float, low: float, high: float) -> float:
@@ -76,7 +78,9 @@ def story_turn(request: StoryRequest) -> StoryResponse:
         return fallback_response()
     for _ in range(ATTEMPTS):
         try:
-            turn = complete_structured(StoryTurn, build_messages(request))
+            turn = complete_structured(
+                StoryTurn, build_messages(request), timeout_seconds=STORY_TIMEOUT_SECONDS
+            )
         except LLMError:
             break
         strokes = tidy_strokes(turn.strokes)
