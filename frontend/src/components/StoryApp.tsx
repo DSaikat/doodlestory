@@ -72,12 +72,12 @@ export function StoryApp() {
         {step === "TOPIC" && (
           <TopicStep onSubmit={(topic) => dispatch({ type: "TOPIC_SUBMITTED", topic })} />
         )}
-        {step === "END" && <EndPanel onStartNew={() => dispatch({ type: "START_NEW_STORY" })} />}
       </ActionBar>
       <StoryPanel title={state.title} lines={state.storyLines} />
       {!welcome && <HelperMessage lines={helper} />}
       {step === "THINK" && thinkingLine && <p className="topic thinking">{thinkingLine}</p>}
       {step === "END" && <p className="the-end">{messages.end}</p>}
+      {step === "END" && <EndPanel onStartNew={() => dispatch({ type: "START_NEW_STORY" })} />}
     </>
   );
 }

@@ -22,6 +22,7 @@ body {
 h1 {
   margin: 0;
   color: #5b3fa8;
+  font-size: 2rem;
   text-align: center;
 }
 
@@ -120,7 +121,6 @@ button.primary:disabled {
   border-left: 6px solid #5b3fa8;
   border-radius: 12px;
   background: #ffffff;
-  font-family: Georgia, "Times New Roman", serif;
   font-size: 22px;
   line-height: 1.5;
 }
@@ -179,7 +179,7 @@ button.primary:disabled {
 .the-end {
   display: block;
   margin: 32px 0 8px;
-  font-size: clamp(3.5rem, 10vw, 6rem);
+  font-size: 2rem;
   font-weight: 800;
   line-height: 1.1;
   text-align: center;
