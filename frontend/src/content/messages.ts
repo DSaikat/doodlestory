@@ -19,6 +19,7 @@ export const messages = {
   },
   think: {
     great: "That's great, let me see what I can do with it…",
+    icon: "Thinking",
   },
   canvas: { label: "Drawing canvas" },
   oops: "Oops, my pencil slipped! Let's try that again.",
