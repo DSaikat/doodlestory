@@ -7,7 +7,7 @@ export function helperFor(state: StoryState): string[] {
     case "TOPIC":
       return [messages.topic.welcome(state.name), messages.topic.intro];
     case "THINK":
-      return [messages.think.great];
+      return [];
     default:
       return [];
   }

@@ -31,7 +31,7 @@ test("walks Page 1 to The End, then starts a new story", async ({ page }) => {
   await page.getByRole("button", { name: messages.topic.submit }).click();
 
   // Thinking, then the picture draws itself, with no further input from the child.
-  await expect(page.getByText(messages.think.great)).toBeVisible();
+  await expect(page.locator(".thinking")).toBeVisible();
   await expect(page.getByRole("button", { name: messages.controls.startNew })).toHaveCount(0);
   await expect(page.getByText(messages.end)).toBeVisible({ timeout: 20_000 });
 

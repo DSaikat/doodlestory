@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 import { messages } from "../content/messages";
 import { ANIMATE_MS, THINK_MS } from "../lib/anim/timeline";
 import { helperFor } from "../lib/stepText";
-import { requestStory } from "../lib/story";
+import { requestStory, requestThinkingLine } from "../lib/story";
 import type { Picture } from "../lib/picture";
 import { initialState, storyReducer } from "../lib/storyMachine";
 import { ActionBar } from "./ActionBar";
@@ -19,6 +19,19 @@ import { TopicStep } from "./TopicStep";
 export function StoryApp() {
   const [state, dispatch] = useReducer(storyReducer, initialState);
   const step = state.step;
+  const [thinkingLine, setThinkingLine] = useState("");
+
+  useEffect(() => {
+    if (step !== "THINK") return;
+    let current = true;
+    setThinkingLine("");
+    void requestThinkingLine(state.topic).then((line) => {
+      if (current) setThinkingLine(line);
+    });
+    return () => {
+      current = false;
+    };
+  }, [step, state.topic]);
 
   useEffect(() => {
     if (step !== "THINK") return;
@@ -63,6 +76,7 @@ export function StoryApp() {
       </ActionBar>
       <StoryPanel title={state.title} lines={state.storyLines} />
       {!welcome && <HelperMessage lines={helper} />}
+      {step === "THINK" && thinkingLine && <p className="topic thinking">{thinkingLine}</p>}
       {step === "END" && <p className="the-end">{messages.end}</p>}
     </>
   );

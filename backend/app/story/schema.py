@@ -59,3 +59,14 @@ class StoryResponse(Strict):
     strokes: list[PenStroke]
     story_lines: list[str]
     fallback: bool
+
+
+class ThinkingLine(Strict):
+    """One quirky line shown while the story is being made."""
+
+    line: str
+
+
+class ThinkingResponse(Strict):
+    line: str
+    fallback: bool

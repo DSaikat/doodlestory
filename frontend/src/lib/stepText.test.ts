@@ -11,8 +11,8 @@ describe("helperFor", () => {
     ]);
   });
 
-  it("shows the Page 4 message while thinking", () => {
-    expect(helperFor({ ...initialState, step: "THINK" })).toEqual([messages.think.great]);
+  it("shows no helper text while thinking; the quirky line is shown instead", () => {
+    expect(helperFor({ ...initialState, step: "THINK" })).toEqual([]);
   });
 
   it("shows no helper text during animation or at the end", () => {

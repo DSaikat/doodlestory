@@ -27,7 +27,7 @@ def _clamp(value: float, low: float, high: float) -> float:
     return min(high, max(low, value))
 
 
-def _text_is_safe(text: str) -> bool:
+def text_is_safe(text: str) -> bool:
     return match_category(text) is None and not has_personal_details(text)
 
 
@@ -39,7 +39,7 @@ def is_safe_output(turn: StoryTurn) -> bool:
         return False
     if len(turn.title.split()) > MAX_TITLE_WORDS:
         return False
-    return all(_text_is_safe(text) for text in [turn.title, *turn.story_lines])
+    return all(text_is_safe(text) for text in [turn.title, *turn.story_lines])
 
 
 def _tidy_stroke(stroke: PenStroke) -> PenStroke | None:

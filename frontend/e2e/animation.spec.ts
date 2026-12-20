@@ -12,7 +12,7 @@ async function reachAnimation(page: Page) {
   await page.getByRole("button", { name: messages.name.proceed }).click();
   await page.getByLabel(messages.topic.placeholder).fill("a little boat on the sea");
   await page.getByRole("button", { name: messages.topic.submit }).click();
-  await expect(page.getByText(messages.think.great)).toBeHidden({ timeout: 10_000 });
+  await expect(page.locator(".thinking")).toBeHidden({ timeout: 10_000 });
   // Let the animation clock start before any seek, or its start would override the seek.
   await page.waitForTimeout(300);
 }

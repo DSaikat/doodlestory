@@ -8,7 +8,8 @@ from fastapi.responses import JSONResponse
 from app.ratelimit import RateLimiter
 from app.story.fallback import fallback_response
 from app.story.planner import story_turn
-from app.story.schema import StoryRequest, StoryResponse
+from app.story.schema import StoryRequest, StoryResponse, ThinkingResponse
+from app.story.thinking import FALLBACK_LINE, thinking_line
 
 router = APIRouter(prefix="/api/story")
 # The end-to-end server raises the limit, since all browser tests share one IP.
@@ -21,3 +22,11 @@ def turn(body: StoryRequest, request: Request):
     if not limiter.allow(request.client.host if request.client else "unknown"):
         return JSONResponse(fallback_response().model_dump(), status_code=429)
     return story_turn(body)
+
+
+@router.post("/thinking", response_model=ThinkingResponse)
+def thinking(body: StoryRequest, request: Request):
+    """One quirky line shown while the story is made. Shares the story rate limit."""
+    if not limiter.allow(request.client.host if request.client else "unknown"):
+        return JSONResponse(ThinkingResponse(line=FALLBACK_LINE, fallback=True).model_dump(), status_code=429)
+    return thinking_line(body)
