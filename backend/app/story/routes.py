@@ -17,7 +17,7 @@ limiter = RateLimiter(limit=int(os.environ.get("STORY_TURNS_PER_MINUTE", "20")),
 
 @router.post("/turn", response_model=StoryResponse)
 def turn(body: StoryRequest, request: Request):
-    """One round of story, with elements for the scene and lines for the story panel."""
+    """One story: a title, pen strokes for the picture, and 4 or 5 lines."""
     if not limiter.allow(request.client.host if request.client else "unknown"):
-        return JSONResponse(fallback_response(body.round).model_dump(), status_code=429)
+        return JSONResponse(fallback_response().model_dump(), status_code=429)
     return story_turn(body)

@@ -1,46 +1,40 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { requestStory, stockStory, type TurnRequest } from "./story";
-
-const body: TurnRequest = {
-  topic: "a brave little turtle",
-  round: 2,
-  strokes: [],
-  story_so_far: [],
-  objects_on_canvas: [],
-};
+import { requestStory, stockStory } from "./story";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("requestStory", () => {
-  it("returns the server's story when it is good", async () => {
-    const story = { title: null, objects: [], story_lines: ["A turtle naps."], fallback: false };
+  it("returns the server's story", async () => {
+    const story = {
+      title: "A Turtle",
+      background: ["sky"],
+      strokes: [],
+      story_lines: ["A turtle naps."],
+      fallback: false,
+    };
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(story), { status: 200 }));
-    expect((await requestStory(body)).story_lines).toEqual(["A turtle naps."]);
+    expect((await requestStory("a turtle")).story_lines).toEqual(["A turtle naps."]);
   });
 
   it("falls back to the stock story when the request fails", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("network down");
     });
-    const story = await requestStory(body);
-    expect(story).toEqual(stockStory(2));
-    expect(story.objects).toBeNull();
+    expect(await requestStory("a turtle")).toEqual(stockStory());
   });
 
-  it("falls back when the server says it used the stock story", async () => {
-    const stock = { title: null, objects: [], story_lines: ["x"], fallback: true };
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(stock), { status: 200 }));
-    expect((await requestStory(body)).objects).toBeNull();
+  it("falls back to the stock story when the server answers with an error", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 429 }));
+    expect((await requestStory("a turtle")).fallback).toBe(true);
   });
 });
 
 describe("stockStory", () => {
-  it("has a title only in round one", () => {
-    expect(stockStory(1).title).not.toBeNull();
-    expect(stockStory(2).title).toBeNull();
-  });
-
-  it("has two lines for every round", () => {
-    for (const round of [1, 2, 3]) expect(stockStory(round).story_lines).toHaveLength(2);
+  it("has a title, drawable strokes and 4 or 5 lines", () => {
+    const story = stockStory();
+    expect(story.title).toBeTruthy();
+    expect(story.strokes.length).toBeGreaterThan(0);
+    expect(story.story_lines.length).toBeGreaterThanOrEqual(4);
+    expect(story.story_lines.length).toBeLessThanOrEqual(5);
   });
 });

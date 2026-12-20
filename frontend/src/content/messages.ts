@@ -17,21 +17,11 @@ export const messages = {
     submit: "Show me what you can do >>",
     invalid: "Please write between 3 and 120 characters.",
   },
-  draw: {
-    first: "Please draw any line on the canvas above…",
-    firstDone: "Click Done after drawing the line",
-    more: "Now draw a line or two on the canvas to proceed",
-    moreDone: "Click Done after drawing the lines",
-    continue: "Draw a line or something on the canvas to continue",
-    continueDone: "Click Done after drawing",
-    limit: "That is plenty for this round. Click Done to continue.",
-  },
   think: {
     great: "That's great, let me see what I can do with it…",
-    beauty: "Beauty, let me think…",
   },
   canvas: { label: "Drawing canvas" },
   oops: "Oops, my pencil slipped! Let's try that again.",
-  controls: { done: "Done", startNew: "Start a new story" },
+  controls: { startNew: "Start a new story" },
   end: "The End",
 } as const;

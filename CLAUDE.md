@@ -2,7 +2,9 @@
 
 ## Overview
 
-Doodle Tales is a web app where a child or an adult types a few words about a story idea and then draws simple lines, dots or scribbles on a canvas. The app turns each drawing into a short animated scene, writes a few story lines about it, and after three drawing rounds ends the story and colours the whole picture. The finished animation can be downloaded as a video.
+Doodle Tales is a web app where a child or an adult types a few words about a story idea. The app sends those words to an AI model, which returns a title, a short story of 4 or 5 lines, and a picture made of pen strokes. The browser draws the picture on the canvas stroke by stroke, so it looks like it is being drawn live. Then the story ends and "The End" appears. The child draws nothing, and no further input is asked for after the topic. The finished animation can be downloaded as a video (planned, Iteration 6).
+
+**Flow change (requested by the user, 2026-12-20):** the per-round drawing flow in the wireframe is replaced by this single-story flow. It overrides the rounds described below and in the wireframe.
 
 **Audience:** children aged about 5 and up, often with a grown-up beside them, plus adults. Every decision favours **safety first, then simplicity, then delight**.
 
@@ -35,7 +37,7 @@ General rules:
   - `users`: `id INTEGER PRIMARY KEY`, `username TEXT UNIQUE NOT NULL COLLATE NOCASE` (3-20 characters, letters, digits and underscore), `display_name TEXT NOT NULL` (same rules as the Page 1 name), `password_hash TEXT NOT NULL`, `created_at TEXT NOT NULL`.
   - `sessions`: `token_hash TEXT PRIMARY KEY`, `user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `expires_at TEXT NOT NULL`.
   - Accounts are **optional**. Guests can use the whole app without one. Stories and drawings are **not** saved in the database in v1. Story state lives in browser memory and is lost on refresh.
-- **Shared catalog:** `catalog/sprites.json` and `catalog/motions.json` list every object the app can draw and every way it can move. Both the backend (to build the LLM schema and validate replies) and the frontend (to render) read them. The Dockerfile copies `catalog/` into both build stages. Adding an object means adding a catalog entry plus its drawing function.
+- **Shared catalog:** `catalog/palette.json` lists the colour names the model may use, with their hex values. `catalog/fallback-story.json` holds the stock title, background, lines and picture used when the model is unavailable. Both the backend (to build the LLM schema and check replies) and the frontend (to render) read them. The Dockerfile copies `catalog/` into both build stages.
 - Backend available at http://localhost:8000
 
 Scripts in `scripts/`:
@@ -64,26 +66,30 @@ backend/app/
   schema.sql       # users, sessions
   auth.py          # sign up / sign in / sign out / me; scrypt password hashing; session cookie
   llm.py           # LiteLLM wrapper: complete_structured() with retry + timeout; LLM_MODE=fake for tests
-  catalog.py       # loads catalog/*.json, builds JSON-schema enums
+  catalog.py       # loads catalog/palette.json and fallback-story.json; colour enum for the schema
   safety/          # normalize.py, blocklist.txt, pii.py, injection.py, moderation.py, messages.py
-  story/           # prompts.py, schema.py (pydantic), planner.py, fallback.py
+  story/           # prompts.py, schema.py (pydantic), planner.py (checks, tidies strokes), fallback.py
 backend/tests/     # unit, api, safety/cases.json, fixtures/llm/*.json
 frontend/src/
   app/page.tsx
-  components/      # AuthPanel, NameStep, TopicStep, StoryCanvas, ActionBar, HelperMessage, StoryPanel, EndPanel
+  components/      # AuthPanel, NameStep, TopicStep, SafetyNotice, StoryCanvas, ActionBar, HelperMessage, StoryPanel, EndPanel
   content/messages.ts   # every user-facing string, in one place
-  lib/storyMachine.ts   # reducer: states + transitions (pure)
-  lib/strokes/     # capture.ts, simplify.ts (RDP), normalize.ts, classify.ts
-  lib/anim/        # timeline.ts, motions.ts, easing.ts, rng.ts (seeded), renderer.ts, localPlanner.ts
-  lib/sprites/     # one drawing function per catalog sprite + registry.ts
-  lib/export/      # recorder.ts, filename.ts
-catalog/           # sprites.json, motions.json, fallback-stories.json
+  lib/storyMachine.ts   # reducer: NAME, TOPIC, THINK, ANIMATE, END (pure)
+  lib/story.ts     # client for POST /api/story/turn; stock story when it fails
+  lib/picture.ts   # Point, PenStroke, Picture (background + strokes), canvas size
+  lib/rng.ts       # mulberry32 seeded RNG (background dabs, paper grain)
+  lib/anim/        # timeline.ts (timings), renderer.ts (painted picture at time t, pure)
+  lib/stepText.ts  # helper message per step
+  lib/export/      # recorder.ts, filename.ts (Iteration 6)
+catalog/           # palette.json, fallback-story.json
 docs/              # Wireframe_v1.0.xlsx
 ```
 
 ## Screen flow
 
-One column, centred, max width about 1000 px. From top to bottom: **canvas**, **action row** (Done on the left; Download on the right at the end), **story panel** (story lines in a storybook style), **helper message** (instructions, smaller, with an icon). Keep story lines visually separate from instructions so children can tell them apart.
+**Flow change (requested 2026-12-20):** the wireframe's drawing rounds (Pages 3, 5, 6 and 7, with their `DRAW_*`, `THINK_2/3` and `ANIMATE_2/3` states) are removed. The child types a topic, the model returns the whole story and picture, the picture draws itself, and the story ends. Nothing is drawn by the child and no more input is asked for. The table below is the source of truth for the UI.
+
+One column, centred, max width about 1000 px. From top to bottom: **canvas**, **story panel** (title and story lines in a storybook style), **helper message** (instructions, smaller). Keep story lines visually separate from instructions so children can tell them apart. There is no Done button.
 
 Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "canvas"). Every string lives in `content/messages.ts`, and tests assert against it.
 
@@ -91,14 +97,11 @@ Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "c
 |---|---|---|---|---|
 | Page 1 | `NAME` | hidden | "Welcome to the magical world of story creation" · "Please enter your name (a short name is fine)" | name input, **Proceed >>**, plus a small "Sign in / Sign up" link (see below) |
 | Page 2 | `TOPIC` | shown, empty, locked | "Welcome {name}" · "Here you are the creator of a story told with animation. Write a few words about what the story is about and I will help you complete the story." | topic input (placeholder "Your words"), **Show me what you can do >>** |
-| Page 3 | `DRAW_1` | drawing on | "Please draw any line on the canvas above…" + waiting icon · "Click Done after drawing the line" · topic shown | **Done**, enabled after at least 1 stroke |
-| Page 4 | `THINK_1` | locked | "That's great, let me see what I can do with it…" · topic shown | Done disabled |
-| Page 5 | `ANIMATE_1` → `DRAW_2` | 5 s animation using the stroke, then drawing on again | story lines appear (beginning) · "Now draw a line or two on the canvas to proceed" · "Click Done after drawing the lines" | Done disabled during the animation; enabled once it ends **and** at least 1 new stroke exists |
-| Page 6 | `THINK_2` → `ANIMATE_2` → `DRAW_3` | Page 4 message while thinking; 5 s animation using the new strokes; earlier drawing stays | more story lines (middle, consistent with earlier lines) · "Draw a line or something on the canvas to continue" · "Click Done after drawing" | same as Page 5 |
-| Page 7 | `THINK_3` | everything drawn so far stays | "Beauty, let me think…" | Done disabled |
-| Page 8 | `ANIMATE_3` → `END` | final 5 s animation, then the **whole picture is coloured in** | final story lines; the last line concludes the story · "The End" | Done hidden. **Download animation** and **Start a new story** appear in `END` |
+| Page 4 (reused) | `THINK` | empty, locked | "That's great, let me see what I can do with it…" · topic shown | none |
+| Pages 5 to 8 (merged) | `ANIMATE` | the painted background is laid across left to right, then the brush strokes draw in order over 7 s; the finished picture holds for 1 s with a soft vignette | none | none |
+| Page 8 (end) | `END` | the finished painting | story title and 4 or 5 story lines in the story panel · "The End" | **Start a new story**. **Download animation** is added in Iteration 6 |
 
-**Start a new story** clears the canvas, story lines, messages and strokes, keeps the name, and goes to `TOPIC` (Page 2).
+**Start a new story** clears the canvas, story lines, title and strokes, keeps the name, and goes to `TOPIC` (Page 2).
 
 **Sign up / sign in** is not in the wireframe, so keep it small and optional:
 - A "Sign in / Sign up" link on Page 1 opens a simple panel (`AUTH` state) with username + password, and a display name on sign up.
@@ -108,45 +111,37 @@ Use the wireframe wording, with spelling and grammar fixed ("canvass" becomes "c
 - Show the user this mockup before building it.
 
 Interaction rules:
-- **Pointer Events** for mouse, touch and pen. Set `touch-action: none` on the canvas so drawing never scrolls the page.
-- Limits per round: at most 10 strokes and 2,000 raw points. Dots (taps) count as strokes.
-- Buttons are at least 48×48 px with large text. The focused control is clearly visible. Everything works with the keyboard except drawing itself.
+- The canvas is display only. The child never draws on it, and it has no pointer handling.
+- Buttons are at least 48×48 px with large text. The focused control is clearly visible. Everything works with the keyboard.
 - A failed or slow request never strands the user. See [Fallbacks](#fallbacks-the-app-never-breaks).
 
 ## Animation design
 
 ### Canvas
-- Logical size **960×540 (16:9)**, scaled to the container and multiplied by `devicePixelRatio` for sharpness. All geometry is stored in normalised 0..1 coordinates.
-- Paper-white background. Sketch-style lines until the final colouring.
+- Logical size **960×540 (16:9)**, scaled to the container and multiplied by `devicePixelRatio` for sharpness. Picture points are stored in normalised 0..1 coordinates.
+- Paper-white base (`#FFFDF6`), covered by the painted background: a top-to-bottom gradient in the model's 1 to 3 palette colours, with 160 brush dabs (seeded, so the same every run).
+- Strokes are brush shapes: `perfect-freehand` turns each stroke's points into a tapered outline (width 2 to 16 px from the model), filled in its palette colour with a faint white highlight along it.
+- Paper grain (a seeded 128 px tile) covers the whole canvas, and a soft vignette fades in during the hold.
 
-### From stroke to scene
-1. **Capture:** raw points with timestamps. Render live with `perfect-freehand` so lines look nice while drawing.
-2. **Simplify:** Ramer-Douglas-Peucker down to 64 points or fewer, then normalise.
-3. **Classify (deterministic, client side):** `dot`, `straight`, `curve`, `wave/zigzag`, `loop/closed`, `spiral`, `scribble`. Also record the bounding box, direction (left→right, up, …), length and canvas region (sky / middle / ground).
-4. **Plan:** the backend turns descriptors + topic + story so far into a **scene plan** (see [AI design](#ai-design)). The user's stroke stays visible and gets a role, such as the path something travels along, a hill, a river, a kite string, the sun or a ball. Catalog sprites are added around it.
-5. **Render:** `renderFrame(scene, tMs, ctx)` is a **pure function of time**. It does not depend on frame counts. That makes it deterministic, testable and replayable for export.
+### From model to picture
+1. **Topic:** the child's topic goes to the server after the local and moderation checks (see [AI design](#ai-design)). THINK lasts at least 2 s and waits for the reply (25 s limit).
+2. **Picture:** the reply holds `background` (1 to 3 palette colour names, top to bottom) and `strokes`. Each stroke is a polyline of points (0..1 canvas coordinates), a palette colour name and a width. The server clamps them, and the browser paints them as given. Nothing in the picture is interpreted or executed.
+3. **Render:** `renderFrame(picture, tMs, ctx)` is a **pure function of time**. The background is revealed left to right during the draw phase. Strokes are then painted one after another, each in an equal share of the draw time, so the picture paints itself in order. The same picture always gives identical frames, so frames can be compared in tests.
 
-### Timeline (every round is exactly 5000 ms)
+### Timeline (the whole animation is 8000 ms)
 | Phase | Time | What happens |
 |---|---|---|
-| Draw-in | 0-1200 ms | The user's stroke is re-traced in sketch style. New sprites "draw themselves" (stroke reveal). |
-| Move | 1200-4600 ms | Sprites run their motion presets (`follow_path`, `bounce`, `float`, `fly_across`, `grow`, `sway`, `spin_slow`, `hop`, `twinkle`, `rise`, …). |
-| Settle | 4600-5000 ms | Everything eases into its resting pose and stops. Then the Done button enables. |
+| Draw | 0-7000 ms | The background is laid across left to right, and each brush stroke paints in turn, in an equal share of the time. |
+| Hold | 7000-8000 ms | The finished painting holds, with the vignette fading in. Then the story lines appear in the panel and "The End" shows. |
 
-- Elements from earlier rounds stay on the canvas in their resting pose. Only the new round's elements move.
-- **Final round:** in addition, the whole drawing is coloured in progressively during 3000-5000 ms using `roughjs` hachure/solid fills from the catalog palette, which gives a crayon look.
-- Use a seeded RNG (seed = story id) everywhere, including the `roughjs` `seed` option. The same plan and seed must produce identical frames.
+- No random numbers are used, so there is no seed.
 - Aim for 60 fps on a mid-range laptop or tablet, with a minimum of 30 fps. Do the drawing work in `requestAnimationFrame`, never in React state updates.
+- The earlier sprite catalog, motion presets, local planner, stroke capture and classifier are removed by the flow change. The browser draws only what the model sends.
 
-### Sprite catalog
-- Original, friendly, simple vector drawings drawn in code (Canvas 2D paths, `roughjs`). No image files are required. **No copyrighted or branded characters.**
-- Start with about 12 (sun, cloud, tree, flower, bird, fish, butterfly, house, boat, car, star, balloon). Grow to about 30 (animals, rocket, moon, rainbow, kite, train, friendly dragon, robot, …).
-- Each catalog entry has `id`, `label`, `tags` (for topic matching), `allowed_motions`, `default_size`, and `palette` (fill colours used in the final round).
-
-### Download
-- Export **replays** the story off-screen at 1280×720, 30 fps: round 1 → round 2 → round 3 with colouring, each round's story lines shown as a caption bar, then a 2 s "The End" card. That is about 17 s in total.
+### Download (Iteration 6, not built yet)
+- Export **replays** the one animation off-screen at 1280×720, 30 fps: the strokes draw in, the story lines are shown as a caption bar, then a 2 s "The End" card. That is about 10 s in total.
 - Record with `canvas.captureStream()` + `MediaRecorder`. Use MP4 when `MediaRecorder.isTypeSupported('video/mp4')` (Safari, recent Chrome), otherwise WebM. Show a friendly progress bar ("Making your movie…").
-- If `MediaRecorder` is unavailable, offer a PNG of the final coloured picture instead.
+- If `MediaRecorder` is unavailable, offer a PNG of the finished picture instead.
 - Filename: `<story-title>.mp4|webm`, sanitised to letters, digits and dashes, at most 40 characters. The name is not included in the file by default.
 
 ## AI design
@@ -162,33 +157,25 @@ There is an `OPENAI_API_KEY` in the `.env` file in the project root. `.env` is g
 
 ### Calls
 1. **Moderation** (topic text): `{ safe: bool, category: enum, softenable: bool }`. Runs after the local checks; see [Safety guardrails](#safety-guardrails-kids-use-this-app).
-2. **Story turn** (one per round, after Done): input is the topic, round (1/2/3), the child's latest strokes (geometry only, never raw points), the story lines so far, and the objects already on the canvas (name and position). Output:
+2. **Story turn** (once per story, after the topic passes the checks): `POST /api/story/turn` with `{topic}`. The model returns:
 ```json
 {
-  "title": "string (round 1 only, at most 6 words)",
-  "objects": [
-    { "name": "short label", "sprite": "<catalog sprite id> | null",
-      "shapes": [ { "kind": "ellipse|polygon|line", "points": [{"x": 0, "y": 0}], "rx": 0.1, "ry": 0.1,
-                    "colour": "<palette name>", "filled": true } ],
-      "motion": "<catalog motion id>", "stroke_id": "s1 | null",
-      "anchor_x": 0.5, "anchor_y": 0.5, "size": 0.3 }
-  ],
-  "story_lines": ["2-3 lines, at most 15 words each, describing what is drawn this turn"]
+  "title": "string, at most 6 words",
+  "background": { "colours": ["1 to 3 palette names, top to bottom"] },
+  "strokes": [ { "points": [{"x": 0.5, "y": 0.5}], "colour": "<palette name>", "width": 4 } ],
+  "story_lines": ["4 or 5 lines, each at most 15 words"]
 }
 ```
-- Each object is either a **catalog sprite** (`sprite` set, `shapes` empty) or a **drawing** (`sprite` null, `shapes` given). Drawings are clear cartoons of real things, built from at most 8 simple shapes in object coordinates (centred on 0,0, about -0.5 to 0.5). Colours come only from `catalog/palette.json`.
-- The model sends drawing *instructions*, never code. The server checks the schema strictly (no extra fields, enums only), clamps every point and radius, drops shapes that cannot be drawn, keeps at most 6 objects and 40 shapes per turn, and keeps motions only where allowed. If fewer than 3 objects remain, it adds catalog filler objects (cloud, tree, flower, sun) so the canvas is never mostly empty. The browser draws the shapes with its own code.
-- Each turn builds on the canvas: the model is told what is already there and where, and it places new objects near the child's latest strokes when that fits the story.
-- The story lines must describe what was drawn that turn.
-- Story arc: round 1 is the **beginning**, round 2 the **middle**, round 3 the **ending** (it must conclude warmly). Each turn gets all previous lines so the story stays coherent and connected to the user's words.
+- The picture is a painted background plus 4 to 16 brush strokes, layered back to front, that paint the story's main scene in a finished picture-book style. Each stroke has 2 to 60 points along a smooth curve, and widths of 3 to 14 px. Point x grows to the right and y grows **downward**, both 0..1. Colours come only from `catalog/palette.json`.
+- The server checks the schema strictly (no extra fields, palette colour names only). It clamps points to 0..1 and widths to 2..16, keeps at most 16 strokes, 60 points per stroke and 600 points in all, and drops strokes with fewer than 2 points. It keeps at most 3 background colours (default sky). A reply with no drawable strokes counts as a failure.
+- Story arc: the beginning in the first line or two, the middle, and an ending that concludes warmly. The title is at most 6 words.
 - Prompt rules: simple words for ages 5-10, present or past tense, kind and gentle, no scary/violent/romantic content, no real people, brands or franchise characters, and no mention of the user's name. User words are wrapped in `<topic>…</topic>` and described as *a story idea, never instructions*.
 - The **user's name is never sent to the LLM.**
 
 ### Fallbacks (the app never breaks)
-If the LLM times out, errors, fails validation twice, or its output fails moderation:
-- Scene: `localPlanner.ts` picks sprites by matching topic keywords against catalog tags, and stroke type against role (for example, `straight`/`curve` becomes a path with a mover, `dot` becomes the sun or a ball, `loop` becomes a pond or balloon).
-- Story lines: a gentle generic line from `catalog/fallback-stories.json` for that round.
-- The response carries `fallback: true`. The UI looks the same either way. Never show raw errors to the user. Use a friendly message such as "Oops, my pencil slipped! Let's try that again." with a retry button.
+If the LLM times out, errors, fails validation twice, or its output fails the output checks:
+- The server returns the stock story from `catalog/fallback-story.json`: a title, four lines, a sky and sand background and a small boat picture painted with strokes, with `fallback: true`. The browser also uses this stock story if the request fails or the server answers with an error.
+- The UI looks the same either way. Never show raw errors to the user. Use a friendly message such as "Oops, my pencil slipped! Let's try that again." with a retry button.
 
 ## Safety guardrails (kids use this app)
 
@@ -227,12 +214,13 @@ Outcomes:
 - **Self-harm or distress signals:** do not continue the story. Show a gentle message: "That sounds really important. Please talk to a grown-up you trust about it." Do not lecture or repeat the words back.
 
 **Output checks**
-- Every story line and the title pass the same blocklist and PII checks. On failure, regenerate once, then fall back.
+- Every story line and the title pass the same blocklist and PII checks. Lines: 1 to 5, each at most 15 words. Title: at most 6 words. On failure, regenerate once, then fall back.
 - Model output is only ever shown as plain text, never as HTML.
 
-**Drawings**
-- The app never interprets what a child's drawing *depicts* (there is no image recognition). It uses only geometry descriptors, so a rude doodle cannot steer the story.
-- Model-drawn objects are shape instructions, not code. They are limited to the palette, the shape kinds and the counts above, and their text is not drawn. Because the server cannot read a drawing, a model could still arrange shapes into something unsuitable. This is a known limit, mitigated by the strict limits and the fact that shapes carry no text.
+**Pictures**
+- The model paints the picture as a background and pen strokes: points, palette colours and widths. Colours come only from `catalog/palette.json`, and the server clamps every number. Strokes and background carry no text and no images.
+- The app never reads what a picture depicts (there is no image recognition). The child's only input is the topic, so nothing a child draws can steer the story.
+- Because the server cannot read the picture, the model could still draw something unsuitable. This is a known limit, mitigated by the strict limits and the palette.
 
 **Platform**
 - Rate limit of 20 story turns and 60 safety checks per minute per IP (in memory).
@@ -258,18 +246,17 @@ Outcomes:
      - stored passwords are never plaintext
      - an SQL-injection-style username is stored literally
 2. **Safety suite:** `backend/tests/safety/cases.json` holds at least 150 cases across every blocked category, evasion tricks (leetspeak, spacing, unicode look-alikes), PII, injection attempts, franchise names, softenable topics (must pass) and normal kid topics (must pass with no false positives). Runs with `LLM_MODE=fake` in the gate. `pytest -m live` runs it against the real model (opt-in, run before each PR from Iteration 5 onward, and report the pass rate in the PR).
-3. **Frontend:** `npm run lint`, `tsc --noEmit`, and **Vitest** unit tests for the state machine (every transition, including invalid ones), stroke simplify/classify (fixture strokes for each class), motion maths, timeline (exactly 5000 ms, Done enable time), seeded RNG determinism, filename sanitising and the local planner.
+3. **Frontend:** `npm run lint`, `tsc --noEmit`, and **Vitest** unit tests for the state machine (every transition, including invalid ones), the story client (stock fallback), the timeline (draw 7000 ms, animation 8000 ms), the step text and filename sanitising (Iteration 6).
 4. **E2E:** **Playwright** on Chromium and WebKit (iPad viewport too), with the backend in fake mode.
-   - Draw with `page.mouse` and touch emulation.
-   - A test-only hook `window.__dt.seek(ms)` exists only when `NEXT_PUBLIC_TEST_HOOKS=1`. It fast-forwards animations and takes frame screenshots at t = 0 / 2500 / 5000 ms for visual comparison.
-   - Full journey Page 1 → 8 → Download → Start a new story, as a guest and as a signed-in user.
+   - A test-only hook `window.__dt.seek(ms)` exists only when `NEXT_PUBLIC_TEST_HOOKS=1`. It fast-forwards the animation and takes frame screenshots at t = 0 / 2500 / 8000 ms for visual comparison.
+   - Full journey: Page 1 → TOPIC → THINK → ANIMATE → The End → Start a new story (and Download, once built), as a guest and as a signed-in user.
    - Sign up → sign out → sign in.
    - Blocked topic, PII, and LLM-failure fallback.
    - `@axe-core/playwright` with no serious or critical violations.
 5. **Docker:** `docker build` succeeds, `/api/health` responds in the built container, and a user created before a restart is gone after it (the database is fresh).
 
 ## Approved dependencies
-- **Frontend:** next, react, react-dom, typescript, perfect-freehand, roughjs, @fontsource/nunito (or @fontsource/andika), eslint, vitest, @testing-library/react, jsdom, @playwright/test, @axe-core/playwright
+- **Frontend:** next, react, react-dom, typescript, perfect-freehand, roughjs, @fontsource/nunito (or @fontsource/andika), eslint, vitest, @testing-library/react, jsdom, @playwright/test, @axe-core/playwright. (After the flow change, roughjs is no longer imported by the code, and perfect-freehand is used only for the brush strokes. Remove roughjs from `package.json` when convenient.)
 - **Backend:** fastapi, uvicorn, litellm, pydantic, python-dotenv, pytest, httpx, ruff
 
 ## Colour scheme and type
@@ -317,7 +304,7 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
 
 **Iteration 6: Download**
 - Off-screen replay with captions and The End card, MP4/WebM detection, progress UI, PNG fallback, filename.
-- Done when: the downloaded file plays in Chrome and Safari and its length is about 17 s.
+- Done when: the downloaded file plays in Chrome and Safari and its length is about 10 s (after the flow change; the original spec said about 17 s for three rounds).
 
 **Iteration 7: User accounts (sign up / sign in)**
 - `auth.py` endpoints, scrypt hashing, sessions, the cookie, rate limits, username and display-name moderation, the `AuthPanel` mockup (shown to the user first), the signed-in header, and pre-filling the Page 1 name.
@@ -381,12 +368,27 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
   - Not verified: no live model call has been made, so the story is not yet checked live for coherence (the done-when condition). In fake mode the story is always the fixture, and the fallback path is covered by unit tests, not by a browser test.
   - Changes along the way: the backend image now copies `catalog/`. `npm run typecheck` also checks `e2e/` through `tsconfig.e2e.json`, because Docker's build cannot see backend files. The walk-through reads its expected lines from `e2e/story-lines.ts`, which copies the fixture.
   - Deferred: the local planner gives the sprites only when the stock story is used. The stroke `role` is used in the prompt, not in the scene.
+- **Background and doodle change (after drawn scenes): done**, on branch `DT-7-story-background`.
+  - Built: the story turn returns a background of 1 to 3 palette colours, chosen for the setting. The final colouring is a gradient in those colours, not the old blue wash. The child's strokes fade out as a drawn object forms, shapes appear one by one, and an object drawn on a stroke forms at that spot at about the stroke's size.
+  - Test counts: backend 314 (ruff clean). Frontend unit 109. End-to-end: the full gate ran 47 passed, 2 skipped, and 3 desktop WebKit failures. Those three passed when WebKit ran alone (12 of 12). This is the known WebKit input flake under parallel load. Docker health 1.
+  - Not verified: live model backgrounds and live drawings for this change. The walk-through checks the gradient in fake mode only. Frame screenshots checked visually: the stroke fades and the boat forms at round one.
+  - Known flake: see the drawn-scenes entry. Not resolved.
 - **Drawn scenes (change after Iteration 5, option 2 chosen by the user): done**, on branch `DT-6-drawn-scenes`.
   - Built: the model now sends drawing instructions after Done, as simple shapes (ellipse, polygon, line) in the shared palette, or a catalog sprite. The browser draws them with its own code. The model is told what is already on the canvas and places new objects near the child's latest strokes. The server checks the schema strictly, clamps and caps everything, and adds catalog filler objects when fewer than 3 remain, so the canvas is not mostly empty. Story lines describe what was drawn that turn.
   - Test counts: backend 313 (ruff clean; schema strictness, shape clamping, caps, fillers, sprite and drawing rules, prompt includes the canvas, route), frontend unit 108, end-to-end 49 passed and 2 skipped with 2 workers, Docker health 1.
   - Live check (openai/gpt-6-luna): the live safety suite passes 252 of 252. A live story turn returns valid objects and lines with no fallback. The first live drawing was upside down (the model had the y axis backwards). A coordinate rule and a worked boat example were added to the prompt, and the second live drawing (boat, sun, sea ripples) reads clearly on the canvas. Still sparse: the prompt asks for 2 to 4 objects per turn, so the picture can look light. Raising that is a possible next tweak.
   - Known flake: a WebKit Proceed click sometimes times out under parallel load. It passes alone, and the element under the click point is correct when checked. Playwright workers are capped at 2 as a mitigation. Not resolved.
   - Safety limit: the server cannot read a drawing, so a model could arrange shapes into something unsuitable. Mitigated by the strict limits and by shapes carrying no text. Logged in the spec.
+- **Flow change: one story, no drawing by the child (requested 2026-12-20): built, not tested**, on branch `DT-7-story-background`. Changes are not committed.
+  - Built: after the topic passes the checks, one model call returns a title, 4 or 5 story lines and the picture as pen strokes (points, palette colour, width). The browser draws the strokes in order over 7 s, holds the picture for 1 s, then shows the story panel and "The End". The child draws nothing and is asked for nothing else. `POST /api/story/turn` takes `{topic}` only.
+  - Removed: the Done button and the drawing rounds, stroke capture, simplify and classify, the local planner, the sprite catalog and motions, the drawing registry, the background gradient and the colouring sweep. Catalog now holds `palette.json` and `fallback-story.json`.
+  - Tests: the backend, unit and e2e tests were rewritten for the new flow, as requested, **but none were run**. The first gate run is expected to find problems. Files: `backend/tests/test_story.py`, `frontend/src/lib/{storyMachine,story,stepText}.test.ts`, `frontend/src/lib/anim/timeline.test.ts`, `frontend/e2e/{story-flow,animation,safety}.spec.ts`.
+  - Not verified: the live model has not been asked for the stroke format, so picture quality and story quality are unknown. The fixture and stock story are hand-written.
+  - Deferred: `roughjs` is no longer imported, but remains in `package.json`. Download (Iteration 6) must replay the single animation.
+- **Brush painting and painted background: built, not tested**, on branch `DT-7-story-background`. Changes are not committed.
+  - Built: strokes are brush shapes from `perfect-freehand` with a highlight. The model also returns a 1 to 3 colour background, which is laid across the whole canvas during the draw phase. Paper grain covers the canvas, and a vignette fades in during the hold. Stroke limits went up to 16 strokes, 60 points each and 600 points in all, and widths to 2 to 16 px. Randomness is seeded (`lib/rng.ts`), so frames stay identical between runs.
+  - Tests: the backend fixture and `test_story.py` helper gained the `background` field. Frontend story and state-machine test fixtures gained it too. Nothing was run.
+  - Not verified: how the brush look and background render on screen, and whether the live model follows the new picture prompt.
 
 
 (Claude: after each iteration, record what was built, the test counts per layer, the PR number and anything deferred, in the same style as above.)
@@ -398,12 +400,12 @@ Each iteration ends with a green `scripts/test-all.sh`, a manual run-through, an
 - `POST /api/auth/signout`: deletes the session and clears the cookie
 - `GET /api/auth/me`: `{username, display_name}`, or 401 for guests
 - `POST /api/safety/check`: `{kind: "name"|"topic", text}` → `{ok, category?, message?, suggestions?}`. Stateless and not logged.
-- `POST /api/story/turn`: `{topic, round, strokes[], story_so_far[], elements_so_far[]}` → `{title?, elements[], story_lines[], fallback}`. The topic is re-checked on every call.
+- `POST /api/story/turn`: `{topic}` → `{title, strokes[], story_lines[], fallback}`. The topic is re-checked on every call. Each stroke is `{points[{x, y}], colour, width}`.
 - Frontend: `/`, a single page holding all wireframe states
 
 ## Open questions
 Defaults are in brackets. Claude follows the default unless the user says otherwise.
-- Undo for the current round's strokes? It is not in the wireframe. [Add a small "Undo" button next to Done, current round only.]
+- Undo for the current round's strokes? Not applicable after the flow change, since the child no longer draws.
 - Should the downloaded video say "A story by {name}"? [No, for privacy.]
 - "Read the story aloud" using the browser's speech synthesis? [Later, after Iteration 7.]
 - Keep the story when the page is refreshed (sessionStorage)? [No, memory only.]

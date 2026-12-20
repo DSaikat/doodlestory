@@ -133,12 +133,6 @@ button.primary:disabled {
   font-size: 16px;
 }
 
-.waiting-icon {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
 .topic {
   margin: 0;
   color: #5c5f70;

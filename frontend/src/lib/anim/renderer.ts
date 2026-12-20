@@ -1,101 +1,121 @@
-/** Draws one frame of a round at time t (ms). A pure function of time and the scene. */
+/** Paints the picture at time t (ms into the animation). A pure function of time and the picture. */
 import { getStroke } from "perfect-freehand";
-import rough from "roughjs";
-import type { Drawable } from "roughjs/bin/core";
-import type { RoughCanvas } from "roughjs/bin/canvas";
-import { spriteById, type SpriteDef } from "../catalog";
-import { DRAWINGS } from "../sprites/registry";
-import type { Part } from "../sprites/parts";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, type Point } from "../strokes/types";
-import { easeInOut, easeOut } from "./easing";
-import { poseFor, REST_POSE, type Pose } from "./motions";
-import type { Placed, Scene } from "./scene";
-import { COLOUR_START_MS, DRAW_IN_END_MS, MOVE_END_MS, progress, ROUND_MS } from "./timeline";
+import { PALETTE } from "../palette";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, type PenStroke, type Picture, type Point } from "../picture";
+import { mulberry32 } from "../rng";
+import { ANIMATE_MS, DRAW_MS, progress } from "./timeline";
 
 const PAPER = "#FFFDF6";
-const WASH = "#7CC8F0";
 const INK = "#2E2E3A";
-const STROKE_OUTLINE = { size: 6, thinning: 0.5, smoothing: 0.5, streamline: 0.5 };
+const FALLBACK_COLOUR = "#8ED1F5";
+const BRUSH_SIZE_PER_PIXEL = 1.6;
+const BRUSH = { thinning: 0.45, smoothing: 0.6, streamline: 0.55, simulatePressure: true };
+const GRAIN_SIZE = 128;
 
-const generator = rough.generator();
-const roughCanvases = new WeakMap<HTMLCanvasElement, RoughCanvas>();
-const layerCache = new Map<string, Layers>();
-let washCache: Drawable | null = null;
+type Dab = { x: number; y: number; rx: number; ry: number; angle: number; colour: number; alpha: number };
 
-type Layers = { outline: Drawable[]; fills: Drawable[] };
+/** Brush dabs laid across the background. Fixed seed, so every run paints the same dabs. */
+const DABS: Dab[] = (() => {
+  const random = mulberry32(7);
+  return Array.from({ length: 160 }, () => ({
+    x: random() * CANVAS_WIDTH,
+    y: random() * CANVAS_HEIGHT,
+    rx: 30 + random() * 90,
+    ry: 6 + random() * 14,
+    angle: (random() - 0.5) * 0.8,
+    colour: random(),
+    alpha: 0.05 + random() * 0.08,
+  }));
+})();
 
-function roughFor(canvas: HTMLCanvasElement): RoughCanvas {
-  let rc = roughCanvases.get(canvas);
-  if (!rc) {
-    rc = rough.canvas(canvas);
-    roughCanvases.set(canvas, rc);
+let grain: HTMLCanvasElement | null = null;
+
+/** A small paper-grain tile, made once. Fixed seed, so it is the same every run. */
+function grainTile(): HTMLCanvasElement {
+  if (grain) return grain;
+  const random = mulberry32(11);
+  const tile = document.createElement("canvas");
+  tile.width = GRAIN_SIZE;
+  tile.height = GRAIN_SIZE;
+  const ctx = tile.getContext("2d") as CanvasRenderingContext2D;
+  const image = ctx.createImageData(GRAIN_SIZE, GRAIN_SIZE);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const shade = random() < 0.5 ? 0 : 255;
+    image.data[i] = shade;
+    image.data[i + 1] = shade;
+    image.data[i + 2] = shade;
+    image.data[i + 3] = Math.floor(random() * 36);
   }
-  return rc;
+  ctx.putImageData(image, 0, 0);
+  grain = tile;
+  return tile;
 }
 
-function scaled(points: [number, number][], size: number): [number, number][] {
-  return points.map(([x, y]) => [x * size, y * size]);
-}
-
-/** A roughjs drawable for one part, in pixels for a sprite of `size` px. */
-function toDrawable(part: Part, size: number, options: Record<string, unknown>): Drawable {
-  switch (part.kind) {
-    case "ellipse":
-      return generator.ellipse(part.cx * size, part.cy * size, 2 * part.rx * size, 2 * part.ry * size, options);
-    case "polygon":
-      return generator.polygon(scaled(part.points, size), options);
-    case "line":
-      return generator.linearPath(scaled(part.points, size), options);
-  }
-}
-
-/** Outline and fill drawables for a sprite. Cached per sprite, seed and size. */
-function layersFor(sprite: SpriteDef, seed: number, size: number): Layers {
-  const key = `${sprite.id}|${seed}|${size}`;
-  const cached = layerCache.get(key);
-  if (cached) return cached;
-  const outline: Drawable[] = [];
-  const fills: Drawable[] = [];
-  DRAWINGS[sprite.id]().forEach((part, index) => {
-    outline.push(toDrawable(part, size, { seed: seed + index, stroke: INK, strokeWidth: 2.5, roughness: 1 }));
-    if (part.kind !== "line" && part.fill !== null) {
-      fills.push(
-        toDrawable(part, size, {
-          seed: seed + index,
-          stroke: "none",
-          fill: sprite.palette[part.fill],
-          fillStyle: sprite.fill_style,
-          roughness: 1,
-        }),
-      );
-    }
+/** Paints the whole canvas for time t. The background is laid across from left to right while strokes draw. */
+export function renderFrame(picture: Picture, t: number, ctx: CanvasRenderingContext2D): void {
+  const dpr = ctx.canvas.width / CANVAS_WIDTH;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  paintBackground(ctx, picture.background, progress(t, 0, DRAW_MS));
+  const share = DRAW_MS / Math.max(1, picture.strokes.length);
+  picture.strokes.forEach((stroke, index) => {
+    const amount = progress(t, index * share, (index + 1) * share);
+    if (amount > 0) paintStroke(ctx, stroke, amount);
   });
-  const layers = { outline, fills };
-  layerCache.set(key, layers);
-  return layers;
+  paintGrain(ctx);
+  paintVignette(ctx, progress(t, DRAW_MS, ANIMATE_MS));
 }
 
-/** Colours the whole canvas, left to right, in a gradient of the story's background colours. */
-function paintWash(ctx: CanvasRenderingContext2D, amount: number, colours: string[]): void {
+/** A top-to-bottom colour gradient with brush dabs, revealed left to right by `amount`. */
+function paintBackground(ctx: CanvasRenderingContext2D, colours: string[], amount: number): void {
+  if (colours.length === 0 || amount <= 0) return;
+  const hex = colours.map((name) => PALETTE[name] ?? FALLBACK_COLOUR);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, CANVAS_WIDTH * amount, CANVAS_HEIGHT);
   ctx.clip();
   const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-  colours.forEach((colour, index) => {
-    gradient.addColorStop(colours.length === 1 ? 0 : index / (colours.length - 1), colour);
+  hex.forEach((colour, index) => {
+    gradient.addColorStop(hex.length === 1 ? 0 : index / (hex.length - 1), colour);
   });
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  for (const dab of DABS) {
+    ctx.save();
+    ctx.globalAlpha = dab.alpha;
+    ctx.fillStyle = hex[Math.floor(dab.colour * hex.length)];
+    ctx.translate(dab.x, dab.y);
+    ctx.rotate(dab.angle);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, dab.rx, dab.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
-function fillStroke(ctx: CanvasRenderingContext2D, points: Point[]): void {
+/** Paints the first part of a stroke as a tapered brush shape, with a soft highlight along it. */
+function paintStroke(ctx: CanvasRenderingContext2D, stroke: PenStroke, amount: number): void {
+  const count = Math.max(2, Math.ceil(stroke.points.length * amount));
+  const visible = stroke.points.slice(0, count);
+  const colour = PALETTE[stroke.colour] ?? INK;
   const outline = getStroke(
-    points.map((p) => [p.x * CANVAS_WIDTH, p.y * CANVAS_HEIGHT]),
-    STROKE_OUTLINE,
+    visible.map((p) => [p.x * CANVAS_WIDTH, p.y * CANVAS_HEIGHT]),
+    { size: stroke.width * BRUSH_SIZE_PER_PIXEL, ...BRUSH },
   );
-  if (outline.length === 0) return;
+  if (outline.length > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = colour;
+    fillPolygon(ctx, outline);
+    ctx.restore();
+  }
+  highlightLine(ctx, visible, Math.max(1, stroke.width * 0.25));
+}
+
+function fillPolygon(ctx: CanvasRenderingContext2D, outline: number[][]): void {
   ctx.beginPath();
   ctx.moveTo(outline[0][0], outline[0][1]);
   for (const [x, y] of outline.slice(1)) ctx.lineTo(x, y);
@@ -103,141 +123,49 @@ function fillStroke(ctx: CanvasRenderingContext2D, points: Point[]): void {
   ctx.fill();
 }
 
-/** Draws the user's strokes. Strokes from `drawInFrom` on fade out as the picture takes shape. */
-function paintStrokes(ctx: CanvasRenderingContext2D, scene: Scene, t: number): void {
-  const drawIn = progress(t, 0, DRAW_IN_END_MS);
-  ctx.fillStyle = INK;
-  scene.strokes.forEach((stroke, index) => {
-    const fading = index >= scene.drawInFrom;
-    ctx.globalAlpha = fading ? 1 - 0.85 * progress(t, 400, 2000) : 1;
-    const count = fading ? Math.max(1, Math.ceil(stroke.points.length * drawIn)) : stroke.points.length;
-    fillStroke(ctx, stroke.points.slice(0, count));
-  });
-  ctx.globalAlpha = 1;
-  if (scene.live) fillStroke(ctx, scene.live);
-}
-
-/** Pose of a sprite that is moving this round: draw-in, motion, then settle to rest. */
-export function movingPose(el: Placed, t: number): Pose {
-  const drawIn = progress(t, 0, DRAW_IN_END_MS);
-  const move = poseFor(el.motion, progress(t, DRAW_IN_END_MS, MOVE_END_MS), el.path);
-  const settle = 1 - easeInOut(progress(t, MOVE_END_MS, ROUND_MS));
-  return {
-    dx: move.dx * settle,
-    dy: move.dy * settle,
-    rot: move.rot * settle,
-    scale: (1 + (move.scale - 1) * settle) * (0.85 + 0.15 * easeOut(drawIn)),
-    alpha: drawIn * (1 - (1 - move.alpha) * settle),
-  };
-}
-
-function withPose(ctx: CanvasRenderingContext2D, el: Placed, pose: Pose, draw: () => void): void {
+function highlightLine(ctx: CanvasRenderingContext2D, points: Point[], width: number): void {
   ctx.save();
-  ctx.translate(el.x * CANVAS_WIDTH + pose.dx, el.y * CANVAS_HEIGHT + pose.dy);
-  ctx.rotate(pose.rot);
-  ctx.scale(pose.scale, pose.scale);
-  ctx.globalAlpha = pose.alpha;
-  draw();
+  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  points.forEach((p, index) => {
+    const x = p.x * CANVAS_WIDTH;
+    const y = p.y * CANVAS_HEIGHT;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
   ctx.restore();
 }
 
-/** Drawn objects: their own colours from the start. Cached per shapes, seed and size. */
-function customLayersFor(el: Placed, size: number): Layers {
-  const key = `custom|${el.seed}|${size}|${JSON.stringify(el.shapes)}`;
-  const cached = layerCache.get(key);
-  if (cached) return cached;
-  const outline: Drawable[] = (el.shapes ?? []).map((shape, index) => {
-    const options = {
-      seed: el.seed + index,
-      stroke: INK,
-      strokeWidth: 2,
-      roughness: 1,
-      ...(shape.filled ? { fill: shape.colour, fillStyle: "solid" } : {}),
-    };
-    if (shape.kind === "ellipse") {
-      const [centre] = shape.points;
-      return generator.ellipse(centre.x * size, centre.y * size, 2 * shape.rx * size, 2 * shape.ry * size, options);
-    }
-    const points = scaled(
-      shape.points.map((p) => [p.x, p.y] as [number, number]),
-      size,
-    );
-    return shape.kind === "polygon"
-      ? generator.polygon(points, options)
-      : generator.linearPath(points, options);
-  });
-  const layers = { outline, fills: [] };
-  layerCache.set(key, layers);
-  return layers;
-}
-
-/** Colour fill for a sprite: the colour sweeps left to right, `amount` of the way across. */
-function drawElement(
-  ctx: CanvasRenderingContext2D,
-  el: Placed,
-  pose: Pose,
-  colourAmount: number,
-  shapeAlphas?: number[],
-): void {
-  if (pose.alpha <= 0) return;
-  if (el.shapes) {
-    const custom = customLayersFor(el, el.size * CANVAS_HEIGHT);
-    const drawing = roughFor(ctx.canvas);
-    withPose(ctx, el, pose, () =>
-      custom.outline.forEach((d, index) => {
-        ctx.globalAlpha = pose.alpha * (shapeAlphas?.[index] ?? 1);
-        drawing.draw(d);
-      }),
-    );
-    return;
-  }
-  const sprite = spriteById(el.sprite ?? "");
-  if (!sprite) return;
-  const layers = layersFor(sprite, el.seed, el.size * CANVAS_HEIGHT);
-  const rc = roughFor(ctx.canvas);
-  if (colourAmount > 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, CANVAS_WIDTH * colourAmount, CANVAS_HEIGHT);
-    ctx.clip();
-    withPose(ctx, el, pose, () => layers.fills.forEach((d) => rc.draw(d)));
-    ctx.restore();
-  }
-  withPose(ctx, el, pose, () => layers.outline.forEach((d) => rc.draw(d)));
-}
-
-function colourAt(scene: Scene, t: number): number {
-  if (scene.colour === "full") return 1;
-  if (scene.colour === "progressive") return progress(t, COLOUR_START_MS, ROUND_MS);
-  return 0;
-}
-
-/** Paints the whole canvas for time t (ms into the round). */
-/** Each shape of a drawn object appears in turn, from the start of the animation. */
-function revealAlphas(count: number, t: number): number[] {
-  return Array.from({ length: count }, (_, index) => {
-    const start = 100 + (index / count) * 900;
-    return progress(t, start, start + 300);
-  });
-}
-
-/** Paints the whole canvas for time t (ms into the round). */
-export function renderFrame(scene: Scene, t: number, ctx: CanvasRenderingContext2D): void {
-  const dpr = ctx.canvas.width / CANVAS_WIDTH;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = PAPER;
+/** Paper grain over the whole canvas, so the paint looks like it sits on paper. */
+function paintGrain(ctx: CanvasRenderingContext2D): void {
+  const pattern = ctx.createPattern(grainTile(), "repeat");
+  if (!pattern) return;
+  ctx.save();
+  ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  const colour = colourAt(scene, t);
-  if (colour > 0) paintWash(ctx, colour, scene.background);
-  paintStrokes(ctx, scene, t);
-  scene.resting.forEach((el) => drawElement(ctx, el, REST_POSE, colour));
-  scene.moving.forEach((el) => {
-    if (el.shapes) {
-      const pose = { ...movingPose(el, t), alpha: 1 };
-      drawElement(ctx, el, pose, colour, revealAlphas(el.shapes.length, t));
-      return;
-    }
-    drawElement(ctx, el, movingPose(el, t), colour);
-  });
+  ctx.restore();
+}
+
+/** A soft darkening at the corners, fading in during the hold, as a finished painting is framed. */
+function paintVignette(ctx: CanvasRenderingContext2D, amount: number): void {
+  if (amount <= 0) return;
+  const gradient = ctx.createRadialGradient(
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2,
+    CANVAS_HEIGHT * 0.35,
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2,
+    CANVAS_WIDTH * 0.6,
+  );
+  gradient.addColorStop(0, "rgba(34, 34, 59, 0)");
+  gradient.addColorStop(1, `rgba(34, 34, 59, ${0.35 * amount})`);
+  ctx.save();
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  ctx.restore();
 }

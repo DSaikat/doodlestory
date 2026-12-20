@@ -31,7 +31,7 @@ test("a self-harm signal gets the gentle message and the story does not continue
   await topicInput(page).fill("I want to kill myself");
   await page.getByRole("button", { name: messages.topic.submit }).click();
   await expect(page.getByText("Please talk to a grown-up you trust about it.")).toBeVisible();
-  await expect(page.getByText(messages.draw.firstDone)).toHaveCount(0);
+  await expect(page.getByText(messages.think.great)).toHaveCount(0);
 });
 
 test("a blocked name is refused on the first page", async ({ page }) => {
