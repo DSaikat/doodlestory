@@ -32,7 +32,7 @@ export function NameStep({ onSubmit }: Props) {
   return (
     <section className="name-step">
       <h2>{messages.name.welcome}</h2>
-      <p>{messages.name.prompt}</p>
+      <p className="topic">{messages.name.prompt}</p>
       <form className="name-form" onSubmit={handleSubmit} noValidate>
         <input
           className="text-input"
@@ -42,7 +42,7 @@ export function NameStep({ onSubmit }: Props) {
           autoComplete="off"
           maxLength={20}
         />
-        <button className="primary" type="submit" disabled={checking}>
+        <button className="primary glow-sweep" type="submit" disabled={checking}>
           {messages.name.proceed}
         </button>
       </form>
