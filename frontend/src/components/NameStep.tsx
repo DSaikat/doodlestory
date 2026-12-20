@@ -32,7 +32,7 @@ export function NameStep({ onSubmit }: Props) {
   return (
     <section className="name-step">
       <h2>{messages.name.welcome}</h2>
-      <p className="topic">{messages.name.prompt}</p>
+      <p className="topic name-prompt">{messages.name.prompt}</p>
       <form className="name-form" onSubmit={handleSubmit} noValidate>
         <input
           className="text-input"

@@ -241,7 +241,7 @@ button.primary:disabled {
   }
 }
 
-/* A gold band sweeps left to right across the button: one pass (about 1.6 s), then a 2 s pause. */
+/* A gold band sweeps left to right across a button: one pass (about 1.6 s), then a 1 s pause. */
 .glow-sweep {
   position: relative;
   overflow: hidden;
@@ -257,19 +257,23 @@ button.primary:disabled {
   background: linear-gradient(100deg, transparent, rgba(255, 200, 61, 0.55), transparent);
   transform: translateX(-120%);
   pointer-events: none;
-  animation: glow-sweep 3.6s ease-in-out 0.8s infinite;
+  animation: glow-sweep 2.6s ease-in-out 0.8s infinite;
 }
 
 @keyframes glow-sweep {
   0% {
     transform: translateX(-120%);
   }
-  45% {
+  62% {
     transform: translateX(240%);
   }
   100% {
     transform: translateX(240%);
   }
+}
+
+.name-prompt {
+  text-align: left;
 }
 
 .topic-step {

@@ -41,7 +41,7 @@ export function TopicStep({ onSubmit }: Props) {
           autoComplete="off"
           maxLength={120}
         />
-        <button className="primary" type="submit" disabled={checking}>
+        <button className="primary glow-sweep" type="submit" disabled={checking}>
           {messages.topic.submit}
         </button>
       </form>
