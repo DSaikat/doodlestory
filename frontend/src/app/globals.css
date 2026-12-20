@@ -125,6 +125,37 @@ button.primary:disabled {
   line-height: 1.5;
 }
 
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 20px;
+  text-align: center;
+}
+
+.welcome-greeting {
+  margin: 0;
+  color: #5b3fa8;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-shadow: 0 4px 0 #ffc83d;
+}
+
+.welcome-intro {
+  max-width: 760px;
+  margin: 0;
+  padding: 14px 22px;
+  background: #ffffff;
+  border: 3px solid #ffc83d;
+  border-radius: 16px;
+  color: #22223b;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
 .helper {
   display: flex;
   align-items: center;

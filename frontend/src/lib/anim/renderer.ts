@@ -66,7 +66,7 @@ export function renderFrame(picture: Picture, t: number, ctx: CanvasRenderingCon
     if (amount > 0) paintStroke(ctx, stroke, amount);
   });
   paintGrain(ctx);
-  paintVignette(ctx, progress(t, DRAW_MS, ANIMATE_MS));
+  if (picture.strokes.length > 0) paintVignette(ctx, progress(t, DRAW_MS, ANIMATE_MS));
 }
 
 /** A top-to-bottom colour gradient with brush dabs, revealed left to right by `amount`. */

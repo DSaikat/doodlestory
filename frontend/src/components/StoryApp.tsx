@@ -13,6 +13,7 @@ import { HelperMessage } from "./HelperMessage";
 import { NameStep } from "./NameStep";
 import { StoryCanvas } from "./StoryCanvas";
 import { StoryPanel } from "./StoryPanel";
+import { WelcomeMessage } from "./WelcomeMessage";
 import { TopicStep } from "./TopicStep";
 
 export function StoryApp() {
@@ -46,8 +47,12 @@ export function StoryApp() {
     return <NameStep onSubmit={(name) => dispatch({ type: "NAME_SUBMITTED", name })} />;
   }
 
+  const welcome = step === "TOPIC";
+  const helper = helperFor(state);
+
   return (
     <>
+      {welcome && <WelcomeMessage lines={helper} />}
       {state.topic && <p className="topic">{`${messages.topic.label}: ${state.topic}`}</p>}
       <StoryCanvas picture={picture} animating={step === "ANIMATE"} />
       <ActionBar>
@@ -57,7 +62,7 @@ export function StoryApp() {
         {step === "END" && <EndPanel onStartNew={() => dispatch({ type: "START_NEW_STORY" })} />}
       </ActionBar>
       <StoryPanel title={state.title} lines={state.storyLines} />
-      <HelperMessage lines={helperFor(state)} />
+      {!welcome && <HelperMessage lines={helper} />}
       {step === "END" && <p className="the-end">{messages.end}</p>}
     </>
   );
