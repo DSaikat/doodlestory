@@ -40,6 +40,22 @@ export async function requestStory(topic: string, timeoutMs = 90_000): Promise<S
   }
 }
 
+/** The topic button's label from the model, with " >>". Falls back to the stock label on any problem. */
+export async function requestButtonLabel(timeoutMs = 20_000): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch("/api/story/button-label", { signal: controller.signal });
+    if (!response.ok) return messages.topic.submit;
+    const body = (await response.json()) as { label: string };
+    return `${body.label} >>`;
+  } catch {
+    return messages.topic.submit;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The quirky line shown while the story is made. Falls back to the stock line on any problem. */
 export async function requestThinkingLine(topic: string, timeoutMs = 20_000): Promise<string> {
   const controller = new AbortController();

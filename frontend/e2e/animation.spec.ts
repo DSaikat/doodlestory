@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "../src/content/messages";
+import { FAKE_SUBMIT_LABEL } from "./story-lines";
 
 type TestHooks = { __dt: { seek: (ms: number) => void } };
 
@@ -11,7 +12,7 @@ async function reachAnimation(page: Page) {
   await page.getByLabel(messages.name.label).fill("Mia");
   await page.getByRole("button", { name: messages.name.proceed }).click();
   await page.getByLabel(messages.topic.placeholder).fill("a little boat on the sea");
-  await page.getByRole("button", { name: messages.topic.submit }).click();
+  await page.getByRole("button", { name: FAKE_SUBMIT_LABEL }).click();
   await expect(page.locator(".thinking")).toBeHidden({ timeout: 10_000 });
   // Let the animation clock start before any seek, or its start would override the seek.
   await page.waitForTimeout(300);

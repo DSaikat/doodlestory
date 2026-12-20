@@ -93,6 +93,13 @@ button.primary:disabled {
   min-width: 240px;
 }
 
+/* The label stays on one line and the button grows to fit it; the input gives up the space. */
+.topic-form button {
+  flex-shrink: 0;
+  min-width: max-content;
+  white-space: nowrap;
+}
+
 .canvas {
   width: 100%;
   height: auto;
