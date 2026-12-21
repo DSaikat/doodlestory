@@ -7,7 +7,7 @@ A web app where you type a story idea, draw a few lines, and watch them become a
 Needs Docker.
 
 ```bash
-scripts/start.sh   # build and start at http://localhost:8000
+scripts/start.sh   # build and start at http://localhost:$PORT (default 8000)
 scripts/stop.sh    # stop
 ```
 
