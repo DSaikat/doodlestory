@@ -38,7 +38,8 @@ General rules:
   - `sessions`: `token_hash TEXT PRIMARY KEY`, `user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `expires_at TEXT NOT NULL`.
   - Accounts are **optional**. Guests can use the whole app without one. Stories and drawings are **not** saved in the database in v1. Story state lives in browser memory and is lost on refresh.
 - **Shared catalog:** `catalog/palette.json` lists the colour names the model may use, with their hex values. `catalog/fallback-story.json` holds the stock title, background, lines and picture used when the model is unavailable. Both the backend (to build the LLM schema and check replies) and the frontend (to render) read them. The Dockerfile copies `catalog/` into both build stages.
-- Backend available at http://localhost:8000
+- Backend available at http://localhost:8000 locally. The container listens on `$PORT` (default 8000), so hosts that set `PORT` (Cloud Run, Render) work unchanged.
+- **Deployment (planned):** one container, one instance. Rate limits are in memory and the database is per instance, so run with max 1 instance. The OpenAI key comes from the host's secret store as `OPENAI_API_KEY`, never from the image. Cheapest option is Google Cloud Run with min 0 and max 1 instances (`gcloud run deploy --source .`). Render Starter is the simpler alternative. Not yet deployed.
 
 Scripts in `scripts/`:
 ```bash
